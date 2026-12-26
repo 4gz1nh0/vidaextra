@@ -1,0 +1,86 @@
+// VIDA EXTRA — ÚNICO arquivo para atualizar todo dia.
+// Só coloque aqui o que JÁ FOI PUBLICADO. Depois de editar, abra index.html e confira.
+//
+// Quando sair uma parte nova:
+//  1. Na parte anterior, em "episodios", preencha "venceu" com a palavra que ganhou.
+//  2. Copie um bloco de episódio, cole no fim da lista e troque número, título, resumo, links e opções.
+//     Capa: salve em img/capa-N.webp (486 x 864).
+//  3. Troque o bloco "votacao" (pergunta, opções e hora em que fecha).
+//  4. Se mudou, ajuste "nico" (vida, nível) e "personagens".
+// A parte atual e os botões de voto usam sempre o ÚLTIMO episódio da lista.
+window.VIDA_EXTRA = {
+  totalDePartes: 20,
+
+  nico: { nivel: 6, vida: 10, vidaMaxima: 110 },
+
+  votacao: {
+    fecha: "2026-12-27T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Quem o Nico segura?",
+    contexto: "A dívida subiu pelo poço e agarrou o pai dele e a Lia. A espada prende as duas correntes, mas está rachando. Só dá para segurar um.",
+    opcoes: [                                  // "imagem" é opcional
+      { palavra: "PAI", cor: "azul", texto: "A Lia desce, e ninguém mais vai lembrar do Nico.", imagem: "img/rui.webp" },
+      { palavra: "LIA", cor: "coral", texto: "O pai desce, sem saber que tem um filho.", imagem: "img/lia.webp" }
+    ]
+  },
+
+  episodios: [
+    {
+      parte: 1, titulo: "Se eu morrer aqui, perco tudo", capa: "img/capa-1.webp",
+      resumo: "Nico vence o Tatu-Rei com 10 de vida e acha o sininho do pai que sumiu.",
+      opcoes: ["DESCER", "VOLTAR"], venceu: "DESCER",
+      instagram: "https://www.instagram.com/reel/DhQ-dO8TnmT/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7722236731055000884",
+      youtube: "https://www.youtube.com/shorts/h-vp82Q81m0"
+    },
+    {
+      parte: 2, titulo: "Meu nome no livro", capa: "img/capa-2.webp",
+      resumo: "Lá embaixo, o Cobrador anota cada vida extra. O pai desceu para pagar a do filho.",
+      opcoes: ["FICAR", "SUBIR"], venceu: "SUBIR",
+      instagram: "https://www.instagram.com/reel/DhTi3GbBMD7/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7722607253668302088",
+      youtube: "https://www.youtube.com/shorts/xxGZC1Pv_rA"
+    },
+    {
+      parte: 3, titulo: "Abandonei meu pai", capa: "img/capa-3.webp",
+      resumo: "O Cobrador apaga Vau do Sino casa por casa. Só o sino segura ele.",
+      opcoes: ["TOCAR", "CALAR"], venceu: "CALAR",
+      instagram: "https://www.instagram.com/reel/DhWHnj6ii-x/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7722978488872979713",
+      youtube: "https://www.youtube.com/shorts/0kOonocukSI"
+    },
+    {
+      parte: 4, titulo: "Ninguém mais volta", capa: "img/capa-4.webp",
+      resumo: "O Cobrador fica preso no sino rachado. O preço: a vila inteira perde a vida extra.",
+      opcoes: ["RISCAR", "QUEIMAR"], venceu: "QUEIMAR",
+      instagram: "https://www.instagram.com/reel/DhYsfdxhOut/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7723349516279237909",
+      youtube: "https://www.youtube.com/shorts/5G50eXc_cbk"
+    },
+    {
+      parte: 5, titulo: "Meu pai me esqueceu", capa: "img/capa-5.webp",
+      resumo: "O livro queima e todos voltam. Mas o nome do Nico queimou junto, e a dívida não.",
+      opcoes: ["PAI", "LIA"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/DhbRPb7xcKZ/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7723720481144179974",
+      youtube: "https://www.youtube.com/shorts/_PvVabY8oUY"
+    }
+  ],
+
+  personagens: [
+    { nome: "Nico", papel: "Guerreiro de Vau do Sino", imagem: "img/nico.webp", destaque: true,
+      texto: "Gastou a vida extra aos doze anos. Não ganha na força: espera o monstro abrir a guarda e só então bate.",
+      ficha: [["Vida extra", "Gasta"], ["Carrega", "A bandana e o sininho do pai"], ["Problema", "Quem sabia o nome dele esqueceu"]] },
+    { nome: "Rui", papel: "O pai", imagem: "img/rui.webp",
+      texto: "Passou pelo Portão Fundo e sumiu. Foi pagar a dívida do filho.",
+      ficha: [["Vida extra", "Gasta"], ["Problema", "Não lembra que tem um filho"]] },
+    { nome: "Lia", papel: "Oito anos, moradora de Vau", imagem: "img/lia.webp",
+      texto: "Nunca soube o nome do Nico. Por isso é a única que ainda lembra dele: “o moço da bandana”.",
+      ficha: [["Carrega", "Um pano amarelo no pulso"], ["Problema", "A dívida pegou ela também"]] },
+    { nome: "O Cobrador", papel: "Dono do livro, ou quase", imagem: "img/cobrador.webp",
+      texto: "Anota cada vida extra usada e um dia cobra. Quem é cobrado não morre: é levado.",
+      ficha: [["Arma", "Corrente e livro"], ["Segredo", "O primeiro nome da lista era o dele"]] },
+    { nome: "Tatu-Rei", papel: "Chefe da Toca dos Tatus", imagem: "img/tatu.webp",
+      texto: "Fechado, vira uma bola de pedra e nenhum golpe entra. Para atacar, precisa abrir.",
+      ficha: [["Fraqueza", "Paciência"], ["Mania", "Renasce de manhã"]] }
+  ]
+};

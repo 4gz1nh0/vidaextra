@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vida Extra: a série animada em que você decide</title>
+<meta name="description" content="Em Vau do Sino, todo mundo nascia com uma vida extra. O Nico já gastou a dele. Assista, comente uma palavra e decida a próxima parte.">
+<meta name="theme-color" content="#0b1530">
+<meta property="og:title" content="Vida Extra: você decide a próxima parte">
+<meta property="og:description" content="Série animada em partes. A palavra mais comentada vira a história.">
+<meta property="og:type" content="website">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <div class="ceu" aria-hidden="true"><i class="lua"></i><img class="vila" src="img/vila.webp" alt="" width="1700" height="904"></div>
+  <div class="topo-dentro">
+    <div class="topo-texto">
+      <h1 class="logo"><span>VIDA</span> <span>EXTRA</span></h1>
+      <p class="premissa">Em Vau do Sino, todo mundo nascia com uma vida extra. <strong>O Nico já gastou a dele.</strong></p>
+      <div class="acoes">
+        <a class="botao" href="#voto">Decidir a próxima parte</a>
+        <a class="botao vazado" href="#partes">Ver desde a Parte 1</a>
+      </div>
+    </div>
+    <img class="nico" src="img/nico.webp" alt="Nico, de bandana amarela e túnica vermelha, com a espada lascada na mão" width="482" height="1000">
+    <section class="painel" aria-label="Situação do Nico">
+      <div class="linha">
+        <span class="selo" id="nivel"></span>
+        <div class="medidor"><div class="rotulo"><b>Vida do Nico</b><span id="vida-num"></span></div><div class="barra"><i id="vida-barra"></i></div></div>
+        <div class="extra"><img src="img/sino-rachado.webp" alt="" width="127" height="160"><span>Vida extra <b>0/1</b></span></div>
+      </div>
+      <div class="medidor"><div class="rotulo"><b>Temporada</b><span id="temporada-num"></span></div><div class="partes-barra" id="temporada-barra" aria-hidden="true"></div></div>
+      <p class="missao"><b>Missão:</b> livrar Vau do Sino da dívida. <b>Quem escolhe o caminho:</b> você, nos comentários.</p>
+    </section>
+  </div>
+</header>
+
+<main>
+  <section class="voto" id="voto">
+    <div class="miolo">
+      <h2 id="voto-pergunta"></h2>
+      <p class="chamada" id="voto-contexto"></p>
+      <p class="prazo" id="voto-prazo"></p>
+      <div class="palco"><img class="poco" src="img/poco.webp" alt="" width="499" height="620" loading="lazy"><div class="opcoes" id="opcoes"></div></div>
+      <div class="votar">
+        <p id="voto-aviso" role="status">Toque numa palavra para copiar. Depois, cole nos comentários do vídeo.</p>
+        <div class="redes" id="voto-redes"></div>
+      </div>
+      <p class="nota">Vale a palavra comentada nos vídeos. Esta página não recebe votos.</p>
+    </div>
+  </section>
+
+  <section class="partes" id="partes">
+    <div class="miolo"><h2>A história até aqui</h2><p class="chamada">Cada elo da corrente é uma palavra que ganhou nos comentários.</p></div>
+    <div class="trilho" id="trilho" tabindex="0" role="region" aria-label="Partes publicadas"></div>
+  </section>
+
+  <section class="gente" id="gente"><div class="miolo"><h2>Quem está nessa dívida</h2><div class="fichas" id="fichas"></div></div></section>
+
+  <section class="jogo" id="jogo">
+    <div class="miolo">
+      <h2>Qual seria a sua classe em Vau?</h2>
+      <div class="mesa" id="mesa"></div>
+    </div>
+  </section>
+
+  <section class="apoio" id="apoio">
+    <div class="miolo apoio-dentro">
+      <div>
+        <h2>Ajude a próxima parte a sair</h2>
+        <p class="chamada">O apoio é voluntário, por Pix, no valor que você quiser. Ele não muda a votação: decidir a história é e sempre será grátis.</p>
+        <div class="valores" role="group" aria-label="Valor do apoio">
+          <button type="button" data-valor="5">R$ 5</button><button type="button" data-valor="10">R$ 10</button><button type="button" data-valor="20">R$ 20</button><button type="button" data-valor="50">R$ 50</button>
+        </div>
+        <label class="outro">Outro valor <input id="pix-outro" inputmode="decimal" autocomplete="off" placeholder="7,50"></label>
+        <button type="button" class="botao" id="pix-copiar">Copiar Pix</button>
+        <p class="pix-aviso" id="pix-aviso" role="status"></p>
+        <p class="nota">Antes de confirmar no app do banco, confira o valor e o nome de quem recebe.</p>
+      </div>
+      <div class="cartao-qr">
+        <canvas id="pix-qr" width="366" height="366" role="img" aria-label="QR Code do Pix no valor escolhido"></canvas>
+        <label>Pix Copia e Cola<textarea id="pix-codigo" rows="4" readonly></textarea></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="breve" id="em-breve">
+    <div class="miolo">
+      <h2>Em breve</h2>
+      <div class="breve-itens">
+        <article><img src="img/emblema-livro.webp" alt="" width="300" height="300" loading="lazy">
+          <div><h3>O livro dos bastidores</h3><p>Como Vida Extra é escrita e decidida: de onde vem cada escolha, o que muda quando a palavra de vocês ganha e os caminhos que ficaram para trás.</p></div></article>
+        <article><img src="img/emblema-giz.webp" alt="" width="195" height="300" loading="lazy">
+          <div><h3>O kit de animação</h3><p>Ferramentas para criar uma série animada como esta, do primeiro rabisco ao vídeo pronto.</p></div></article>
+      </div>
+      <p class="chamada">O aviso sai primeiro nos perfis. É só seguir.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="fim" id="seguir">
+  <div class="miolo">
+    <h2>Siga para não perder a próxima parte</h2>
+    <div class="redes grandes">
+      <a href="https://www.instagram.com/agjunior.ia/" target="_blank" rel="noopener">Instagram <small>@agjunior.ia</small></a>
+      <a href="https://www.tiktok.com/@agjunior.ia" target="_blank" rel="noopener">TikTok <small>@agjunior.ia</small></a>
+      <a href="https://www.youtube.com/@ia.agjunior" target="_blank" rel="noopener">YouTube <small>@ia.agjunior</small></a>
+    </div>
+    <p>Vida Extra é uma história de A Fenda, por AG Júnior.</p>
+  </div>
+</footer>
+<noscript><p class="sem-js">Ligue o JavaScript para ver as partes e a votação, ou assista direto em instagram.com/agjunior.ia.</p></noscript>
+<script src="dados.js"></script>
+<script src="pagina.js"></script>
+<script src="jogo.js"></script>
+<script src="apoio.js"></script>
+</body>
+</html>
