@@ -65,3 +65,6 @@
     el("div", { class: "ficha-texto" }, el("h3", {}, p.nome), el("p", { class: "papel" }, p.papel), el("p", {}, p.texto),
       el("dl", {}, ...p.ficha.map(([a, b]) => el("div", {}, el("dt", {}, a), el("dd", {}, b))))))));
 })();
+
+// Rodapé sem a marca antiga (vale também para a cópia publicada no Netlify, que carrega este arquivo)
+document.querySelectorAll("p").forEach(p => { if (p.textContent.includes("de A Fenda, ")) p.textContent = p.textContent.replace("de A Fenda, por", "de"); });
