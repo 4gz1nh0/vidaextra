@@ -11,15 +11,15 @@
 window.VIDA_EXTRA = {
   totalDePartes: 20,
 
-  nico: { nivel: 6, vida: 10, vidaMaxima: 110 },
+  nico: { nivel: 6, vida: 4, vidaMaxima: 110 },
 
   votacao: {
-    fecha: "2026-12-27T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Quem o Nico segura?",
-    contexto: "A dívida subiu pelo poço e agarrou o pai dele e a Lia. A espada prende as duas correntes, mas está rachando. Só dá para segurar um.",
+    fecha: "2026-12-28T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Poço ou floresta?",
+    contexto: "A corrente levou o pai dele poço abaixo. A luz do poço apagou, e a arqueira que o atacou agora aponta para a floresta.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "PAI", cor: "azul", texto: "A Lia desce, e ninguém mais vai lembrar do Nico.", imagem: "img/rui.webp" },
-      { palavra: "LIA", cor: "coral", texto: "O pai desce, sem saber que tem um filho.", imagem: "img/lia.webp" }
+      { palavra: "POÇO", cor: "azul", texto: "Ele pula agora, atrás do pai, sozinho e com 4 de vida." },
+      { palavra: "FLORESTA", cor: "coral", texto: "Ele ganha uma arqueira, mas o pai fica esperando." }
     ]
   },
 
@@ -59,10 +59,18 @@ window.VIDA_EXTRA = {
     {
       parte: 5, titulo: "Meu pai me esqueceu", capa: "img/capa-5.webp",
       resumo: "O livro queima e todos voltam. Mas o nome do Nico queimou junto, e a dívida não.",
-      opcoes: ["PAI", "LIA"], venceu: "",      // vazio = votação aberta
+      opcoes: ["PAI", "LIA"], venceu: "LIA",
       instagram: "https://www.instagram.com/reel/DhbRPb7xcKZ/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7723720481144179974",
       youtube: "https://www.youtube.com/shorts/_PvVabY8oUY"
+    },
+    {
+      parte: 6, titulo: "Sete flechas", capa: "img/capa-6.webp",
+      resumo: "A corrente leva o pai. Na frente do poço, uma arqueira gasta sete flechas em cima do Nico.",
+      opcoes: ["POÇO", "FLORESTA"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/Dhd1948uAEG/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7724091554310212884",
+      youtube: "https://www.youtube.com/shorts/hO8z4eWjiHg"
     }
   ],
 
@@ -72,10 +80,10 @@ window.VIDA_EXTRA = {
       ficha: [["Vida extra", "Gasta"], ["Carrega", "A bandana e o sininho do pai"], ["Problema", "Quem sabia o nome dele esqueceu"]] },
     { nome: "Rui", papel: "O pai", imagem: "img/rui.webp",
       texto: "Passou pelo Portão Fundo e sumiu. Foi pagar a dívida do filho.",
-      ficha: [["Vida extra", "Gasta"], ["Problema", "Não lembra que tem um filho"]] },
+      ficha: [["Vida extra", "Gasta"], ["Problema", "Desceu sem saber que tem um filho"]] },
     { nome: "Lia", papel: "Oito anos, moradora de Vau", imagem: "img/lia.webp",
       texto: "Nunca soube o nome do Nico. Por isso é a única que ainda lembra dele: “o moço da bandana”.",
-      ficha: [["Carrega", "Um pano amarelo no pulso"], ["Problema", "A dívida pegou ela também"]] },
+      ficha: [["Carrega", "Um pano amarelo no pulso"], ["Situação", "Salva pelo Nico"]] },
     { nome: "O Cobrador", papel: "Dono do livro, ou quase", imagem: "img/cobrador.webp",
       texto: "Anota cada vida extra usada e um dia cobra. Quem é cobrado não morre: é levado.",
       ficha: [["Arma", "Corrente e livro"], ["Segredo", "O primeiro nome da lista era o dele"]] },
