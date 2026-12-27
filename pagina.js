@@ -23,8 +23,7 @@
   $("nivel").append(el("small", {}, "Nível"), String(D.nico.nivel));
   $("vida-num").textContent = `${D.nico.vida}/${D.nico.vidaMaxima}`;
   $("vida-barra").style.width = `${(100 * D.nico.vida) / D.nico.vidaMaxima}%`;
-  $("temporada-num").textContent = `Parte ${ultimo.parte} de ${D.totalDePartes}`;
-  for (let i = 1; i <= D.totalDePartes; i++) $("temporada-barra").append(el("i", { class: i < ultimo.parte ? "feita" : i === ultimo.parte ? "atual" : null }));
+  $("temporada-num")?.closest(".medidor").remove(); // sem número fixo de partes (cópia do Netlify ainda tem o bloco)
 
   // votação
   const V = D.votacao, fecha = new Date(V.fecha);
