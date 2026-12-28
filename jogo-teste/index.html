@@ -167,6 +167,8 @@ body:not(.toque) #camada .doca .painel{left:auto;right:8px;top:172px;width:360px
 .quantos{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0 14px}.quantos canvas{width:44px;height:44px}.quantos b{min-width:44px;text-align:center;font:700 24px Fredoka}.quantos button{min-width:46px}
 @media (orientation:portrait) and (max-width:820px){#camada .doca .painel{width:calc(100% - 16px);max-height:calc(50% - 60px)}#mbots{order:1}#pegos{top:auto;bottom:300px}.toque:has(.doca) #recados{left:50%;width:80vw;top:52%}}
 @media (min-height:560px) and (min-width:900px){body:not(.toque) #mbots button{width:32px;height:40px;font-size:18px}body:not(.toque) #pegos{top:176px;font-size:15px}body:not(.toque):has(.doca) #pegos{right:380px}.toque #pegos{top:160px}}
+
+#afk,#nota{position:fixed;left:50%;top:calc(10px + var(--t));transform:translateX(-50%);z-index:60;pointer-events:none;width:max-content;max-width:min(560px,92vw);background:#f2b81c;color:#231503;border:2px solid #0b1228;border-radius:11px;padding:8px 16px;font:700 16px/1.25 RC;text-align:center}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -302,6 +304,11 @@ VE.PASSO = { base: 2.5, porNivel: .03, rua: 1.25, diagonal: 2 }; // quadros por 
 
 // ---------------------------------------------------------------- monstros
 // golpes: forma do ataque avisado. forma: reta | cruz | area | anel | cone | bote | puxao | enxurrada
+// coleira: até onde o bicho persegue, em quadros a partir do ponto dele. area: com jogador a essa distância do ponto, não nasce. folga: segundos com a área livre antes de nascer
+// fuga: abaixo desta parte da vida foge do jogador (chefe não). vel e teto: mais lento que qualquer jogador (2,5). acuado: segundos lutando quando não tem para onde ir
+VE.BICHO = { coleira: 12, area: 6, folga: 2, fuga: { vida: .15, vel: .7, teto: 1.6, acuado: 3 } };
+// parado: minutos sem nenhuma ação até sair sozinho; aviso: segundos de contagem na tela; calmo: segundos sem apanhar para contar como fora de perigo
+VE.AFK = { parado: 15, aviso: 60, calmo: 10 };
 VE.MONSTROS = {
   rato: { nome: 'Rato-Caneca', nivel: 1, vida: 26, atq: 6, def: 0, xp: 9, pratas: [1, 4], vel: 2.2, alcance: 1, ritmo: 1.3, visao: 5, raio: 14,
     golpe: { forma: 'bote', aviso: 1.05, espera: 6, mult: 1.5, dist: 3 },
@@ -321,7 +328,7 @@ VE.MONSTROS = {
   caranguejo: { nome: 'Caranguejo-de-Cano', nivel: 7, vida: 140, atq: 19, def: 8, xp: 60, pratas: [9, 20], vel: 1.6, alcance: 1, ritmo: 1.5, visao: 5, raio: 18,
     golpe: { forma: 'anel', aviso: 1.47, espera: 6, mult: 1.8, dist: 1 },
     saque: [['pinca', 0.55], ['elo', 0.35], ['torta', 0.08], ['rebite', 0.03], ['elmo', 0.015]] },
-  jacare: { nome: 'Papo-de-Ferro', nivel: 11, chefe: 1, tam: 2, vida: 1300, atq: 27, def: 8, xp: 900, pratas: [180, 260], vel: 1.8, alcance: 1, ritmo: 1.7, visao: 9, raio: 34,
+  jacare: { nome: 'Papo-de-Ferro', nivel: 11, chefe: 1, coleira: 99, tam: 2, vida: 1300, atq: 27, def: 8, xp: 900, pratas: [180, 260], vel: 1.8, alcance: 1, ritmo: 1.7, visao: 9, raio: 34,
     golpes: [
       { forma: 'cone', aviso: 1.40, espera: 4.5, mult: 1.8, dist: 3, nome: 'Bocarra' },
       { forma: 'anel', aviso: 1.54, espera: 7, mult: 1.6, dist: 2, nome: 'Rabada' },
@@ -591,12 +598,27 @@ class Mundo {
     const mapa = VE.mapa(id), L = this.lugares[id] = { id, mapa, ents: [], avisos: [], pocas: [], chao: [], solidoExtra: new Map() };
     for (const s of this.chaoSalvo[id] || []) L.chao.push({ ...s, id: this.seq++, nasceu: -9 }); delete this.chaoSalvo[id];
     for (const [kind, x, y, e = {}] of mapa.dado.npcs) L.ents.push({ id: this.seq++, tipo: 'n', kind, x, y, fx: x, fy: y, casa: [x, y], anda: e.anda || 0, dir: 'b', mt: -9, md: 1, prox: 2 });
-    L.pontos = mapa.dado.spawns.map(([kind, x, y]) => ({ kind, x, y, em: 0, vivo: null }));
-    for (const p of L.pontos) this.nascer(L, p);
+    L.pontos = mapa.dado.spawns.map(([kind, x, y]) => ({ kind, x, y, em: 0, vivo: null })); this.povoar(L);
     return L;
   }
+  // ------------------------------------------------------------ nascimento: um ponto, um bicho. Tudo recebe a LISTA de jogadores (js), pronto para o mundo compartilhado
+  get jogadores() { return this.jog ? [this.jog] : []; }
+  noLugar(L) { return this.jogadores.filter(q => q.mapa === L.id && q.fase === 'vivo'); }
+  naArea(p, js) { return js.some(q => cheb(p.x, p.y, q.x, q.y) <= VE.BICHO.area); }
+  // só nasce outro depois que o do ponto morreu, passou o tempo e não há ninguém na área
+  passoPontos(L, js) { for (const p of L.pontos) { if (p.vivo || this.t < p.em) continue; if (this.naArea(p, js)) p.em = this.t + VE.BICHO.folga; else this.nascer(L, p); } }
+  // abre o mapa. Com save, cada ponto volta como estava: morto pelo tempo que faltava, ou o mesmo bicho no lugar, com a vida e a perseguição de antes
+  povoar(L) {
+    const sv = this.pontosSalvos && this.pontosSalvos[L.id], js = this.noLugar(L);
+    L.pontos.forEach((p, i) => {
+      const s = sv && sv[i]; if (typeof s === 'number') { p.em = this.t + s; return; } if (!sv && this.naArea(p, js)) return; this.nascer(L, p); const m = p.vivo; if (!m || !Array.isArray(s)) return;
+      const [x, y, vida, caca, furia] = s; if (this.livre(L, x, y, m.tam, m)) { m.x = m.fx = x; m.y = m.fy = y; } m.vida = Math.max(1, Math.min(m.max, vida || m.max)); if (furia) m.furia = true; if (caca && js.length) { m.bravo = this.t + .01; m.bateu = js[0]; } else if (cheb(m.x, m.y, ...m.casa) > 3) m.volta = this.t + .01;
+    });
+  }
+  // o que muda em relação ao mapa novo: tempo que falta para nascer, ou [x, y, vida, perseguindo, furioso]
+  retratoPontos() { const r = { ...this.pontosSalvos }; for (const id in this.lugares) { const o = r[id] = {}; this.lugares[id].pontos.forEach((p, i) => { const m = p.vivo; if (!m) o[i] = Math.max(0, Math.ceil(p.em - this.t)); else if (m.caca || m.volta || m.vida < m.max || cheb(m.x, m.y, ...m.casa) > 3) o[i] = [m.x, m.y, Math.ceil(m.vida), m.caca ? 1 : 0, m.furia ? 1 : 0]; }); } return r; }
   nascer(L, p) {
-    const d = VE.MONSTROS[p.kind];
+    const d = VE.MONSTROS[p.kind]; if (p.vivo) return;
     if (d.chefe && this.jog && this.jog.chefeDia === this.dia) return;
     let { x, y } = p;
     if (!this.livre(L, x, y, d.tam || 1)) { const q = this.livrePerto(L, x, y, d.tam || 1); if (!q) return; [x, y] = q; }
@@ -647,17 +669,19 @@ class Mundo {
   // ------------------------------------------------------------ jogador
   novoJogador({ nome, voc, visual }) {
     const v = VE.VOCACOES[voc], [x, y] = VE.MAPAS.vau.chegada;
-    const j = { nome, voc, visual, nivel: 1, xp: 0, pratas: 40, vidaExtra: 1, mapa: 'vau', x, y, bolsa: [{ id: 'caldo', n: 3 }, { id: 'cha', n: voc === 'luz' ? 3 : 1 }, { id: 'pao', n: 2 }, ...(voc === 'mata' ? [{ id: 'flecha', n: 100 }] : [])], equip: { arma: { id: v.arma }, ...(v.escudo ? { escudo: { id: v.escudo } } : {}) }, fome: 180, pericias: VE.periciasNovas(), atalhos: VE.atalhosPadrao(voc), municao: null, visto: {}, missoes: {}, abriu: {}, mortos: {}, perdida: null, chefeDia: -1, tempo: 0, dicas: {} };
+    const j = { nome, voc, visual, pid: VE.novoPid(), mortes: 0, nivel: 1, xp: 0, pratas: 40, vidaExtra: 1, mapa: 'vau', x, y, bolsa: [{ id: 'caldo', n: 3 }, { id: 'cha', n: voc === 'luz' ? 3 : 1 }, { id: 'pao', n: 2 }, ...(voc === 'mata' ? [{ id: 'flecha', n: 100 }] : [])], equip: { arma: { id: v.arma }, ...(v.escudo ? { escudo: { id: v.escudo } } : {}) }, fome: 180, pericias: VE.periciasNovas(), atalhos: VE.atalhosPadrao(voc), municao: null, visto: {}, missoes: {}, abriu: {}, mortos: {}, perdida: null, chefeDia: -1, tempo: 0, dicas: {} };
     this.entrar(j); j.vida = this.vidaMax(); j.folego = this.folegoMax();
     return j;
   }
   entrar(dados) {
     const j = this.jog = Object.assign(dados, { tipo: 'j', id: 'eu', tam: 1, fx: dados.x, fy: dados.y, mt: -9, md: 1, dir: dados.dir || 'b' });
     Object.assign(j, { alvo: null, caminho: null, querDir: null, meta: null, bate: 0, espera: [0, 0, 0], grupo: {}, beber: 0, bloqs: 0, bloqT: 0, cascoAte: 0, ultimoGolpe: -99, fase: 'vivo', persegue: true });
+    { const e = dados.tempos || {}; j.beber = e.beber || 0; j.cascoAte = e.casco || 0; j.espera = [0, 1, 2].map(i => (e.espera && e.espera[i]) || 0); j.grupo = { ...e.grupo }; this.pontosSalvos = dados.pontos || null; delete j.tempos; delete j.pontos; }
+    const pos = !!j.renascer; delete j.renascer; if (pos) { j.mapa = 'vau'; [j.x, j.y] = VE.MAPAS.vau.renascer; j.fx = j.x; j.fy = j.y; }
     j.visto = j.visto || {}; for (const k in j.visto) if (typeof j.visto[k] === 'string') j.visto[k] = VE.deB64(j.visto[k], VE.mapa(k)); j.vistoN = 0;
     const L = this.lugar(j.mapa);
     if (this.solido(L, j.x, j.y)) { [j.x, j.y] = L.mapa.dado.chegada || [5, 5]; j.fx = j.x; j.fy = j.y; }
-    for (const m of [...L.ents]) if (m.tipo === 'm' && this.dist(m, j.x, j.y) < 4 && !m.d.chefe) this.sumir(L, m, 12);
+    if (pos) { j.vida = this.vidaMax(); j.folego = this.folegoMax(); } else if (j.vida != null) j.vida = Math.max(1, Math.min(j.vida, this.vidaMax()));
     if (j.chefeDia === this.dia) for (const m of L.ents.filter(m => m.d && m.d.chefe)) this.sumir(L, m, 5);
     return j;
   }
@@ -893,7 +917,7 @@ class Mundo {
   // ------------------------------------------------------------ dano
   ferirMonstro(L, m, mult = 1, extra = {}) {
     if (m.vida <= 0) return; const j = this.jog, crit = this.rnd() < .06; let n = this.ataque() * this.voc().mult * mult * (.65 + this.rnd() * .7) * (crit ? 1.6 : 1) - m.d.def * (.4 + this.rnd() * .5); n = Math.max(1, Math.round(n));
-    m.vida -= n; m.bravo = this.t; m.levou = this.t; if (j.voc !== 'luz') this.treinar('arma', 1); this.ev('dano', { id: m.id, x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2, n, crit, kind: m.kind, forte: mult > 1.2, morreu: m.vida <= 0 });
+    m.vida -= n; m.bravo = this.t; m.levou = this.t; m.bateu = j; if (j.voc !== 'luz') this.treinar('arma', 1); this.ev('dano', { id: m.id, x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2, n, crit, kind: m.kind, forte: mult > 1.2, morreu: m.vida <= 0 });
     if (extra.atordoa && !m.d.chefe) { m.atordoa = this.t + extra.atordoa; L.avisos = L.avisos.filter(a => a.dono !== m.id); m.pausa = m.atordoa; } if (extra.lento) m.lento = this.t + extra.lento;
     if (m.vida <= 0) this.morreMonstro(L, m);
   }
@@ -916,17 +940,19 @@ class Mundo {
     if (m && !j.alvo && m.vida > 0) { j.alvo = m.id; }
     if (j.vida <= 0) this.morrer(m);
   }
+  // chamado no instante da morte, antes de qualquer aviso na tela. O jogo troca por uma função que grava na hora
+  aoMorrer() { this.ev('salvar'); }
   morrer(m) {
     const j = this.jog, L = this.L, por = m ? VE.MONSTROS[m.kind].nome : 'o esgoto'; j.vida = 0; j.alvo = null; j.caminho = null; j.querDir = null; j.meta = null; L.avisos.length = 0;
     if (j.vidaExtra > 0) {
-      j.vidaExtra = 0; // a bolsa fica no chão onde caiu; o equipamento volta no corpo
+      j.vidaExtra = 0; j.mortes = (j.mortes || 0) + 1; // a bolsa fica no chão onde caiu; o equipamento volta no corpo
       const perd = j.bolsa.filter(b => VE.ITENS[b.id].tipo !== 'missao'); if (perd.length || j.pratas) j.perdida = { mapa: j.mapa, x: j.x, y: j.y, itens: perd, pratas: j.pratas };
       j.bolsa = j.bolsa.filter(b => VE.ITENS[b.id].tipo === 'missao'); j.pratas = 0;
       const [x, y] = VE.MAPAS.vau.renascer; this.lugar('vau'); j.mapa = 'vau'; j.x = j.fx = x; j.y = j.fy = y; j.mt = -9; j.dir = 'b'; j.vida = this.vidaMax(); j.folego = this.folegoMax(); j.espera = [0, 0, 0]; j.grupo = {}; j.fome = Math.max(j.fome, 180); j.fase = 'morto';
-      this.ev('salvar'); this.ev('primeiraMorte', { por });
+      this.aoMorrer(j, false); this.ev('primeiraMorte', { por });
     } else {
-      j.fase = 'fim'; this.conta.parede.push({ nome: j.nome, voc: j.voc, nivel: j.nivel }); this.conta.melhorNivel = Math.max(this.conta.melhorNivel || 0, j.nivel);
-      this.ev('salvar'); this.ev('mortePraSempre', { por, nome: j.nome, nivel: j.nivel });
+      j.fase = 'fim'; j.mortes = (j.mortes || 0) + 1; this.conta.parede.push({ nome: j.nome, voc: j.voc, nivel: j.nivel, pid: j.pid }); this.conta.melhorNivel = Math.max(this.conta.melhorNivel || 0, j.nivel);
+      this.aoMorrer(j, true); this.ev('mortePraSempre', { por, nome: j.nome, nivel: j.nivel });
     }
   }
 
@@ -976,9 +1002,9 @@ class Mundo {
     if (this.agenda.length) { const ja = this.agenda.filter(a => a.t <= this.t); if (ja.length) { this.agenda = this.agenda.filter(a => a.t > this.t); for (const a of ja) if (this.L === L) a.fn(); } }
     if (j.fase !== 'vivo') return;
     this.passoJogador(L, j, dt); if (this.L !== L || j.fase !== 'vivo') return;
-    for (const e of [...L.ents]) { if (e.tipo === 'n') this.passoNpc(L, e); else if (this.dist(e, j.x, j.y) < 15) this.passoMonstro(L, e, j); if (j.fase !== 'vivo') return; }
+    // todos os mapas já abertos: sem ninguém neles, os bichos só voltam para casa e renascem
+    for (const id in this.lugares) { const M = this.lugares[id], js = this.noLugar(M); for (const e of [...M.ents]) { if (e.tipo === 'n') { if (js.length) this.passoNpc(M, e); } else if (e.volta || e.caca || js.some(q => this.dist(e, q.x, q.y) < 15)) this.passoMonstro(M, e, js); if (j.fase !== 'vivo') return; } this.passoPontos(M, js); }
     this.passoAvisos(L, j); if (j.fase !== 'vivo') return;
-    for (const p of L.pontos) if (!p.vivo && this.t >= p.em) { if (cheb(p.x, p.y, j.x, j.y) > 6) this.nascer(L, p); else p.em = this.t + 4; }
   }
   passoJogador(L, j, dt) {
     // vida e mana voltam devagar, dentro ou fora de luta; comida acelera; na cidade, o dobro
@@ -1013,12 +1039,16 @@ class Mundo {
     const p = j.perdida; if (p && p.mapa === j.mapa && cheb(p.x, p.y, j.x, j.y) <= 1) { j.pratas += p.pratas; if (p.pratas) this.ev('moeda', { n: p.pratas }); p.pratas = 0; p.itens = p.itens.filter(it => { if (!this.por(j.bolsa, VE.BOLSA_MAX, it)) return true; this.ev('pegou', { id: it.id, n: it.n || 1 }); return false; }); if (!p.itens.length) { j.perdida = null; this.aviso('Você recuperou a sua bolsa.', 'ouro'); this.ev('arca', { x: p.x, y: p.y }); this.ev('salvar'); } }
   }
   passoNpc(L, e) { if (!e.anda || this.andando(e) || this.t < e.prox) return; e.prox = this.t + 1.5 + this.rnd() * 4; const [dx, dy] = DIRS[this.ri(0, 3)]; if (cheb(e.x + dx, e.y + dy, ...e.casa) <= e.anda && !this.portalEm(L, e.x + dx, e.y + dy)) this.mover(L, e, dx, dy, 1.6); }
-  passoMonstro(L, m, j) {
-    if (this.andando(m) || this.t < m.pausa) return; const d = m.d, dist = this.dist(m, j.x, j.y), longe = cheb(m.x, m.y, ...m.casa) > 13;
-    const bravo = m.bravo && this.t - m.bravo < 9; if (!m.caca && dist <= d.visao && this.ve(L, m.x, m.y, j.x, j.y) || bravo && !m.caca) { m.caca = true; if (d.chefe) this.ev('chefeViu', { kind: m.kind }); }
-    if (m.caca && !bravo && (dist > d.visao + 4 || longe)) m.caca = false;
+  // js: jogadores neste mapa. O bicho escolhe uma presa, persegue até a coleira e, sem presa, volta ao ponto dele
+  passoMonstro(L, m, js) {
+    if (this.andando(m) || this.t < m.pausa) return; const d = m.d, casa = cheb(m.x, m.y, ...m.casa), lim = d.coleira || VE.BICHO.coleira, bravo = m.bravo && this.t - m.bravo < 9;
+    if (m.volta) { if (casa <= 1 || (bravo && m.bravo > m.volta && casa <= lim / 2)) { m.volta = 0; m.rota = null; } else return this.voltar(L, m, js); }
+    const perto = l => l.sort((a, b) => this.dist(m, a.x, a.y) - this.dist(m, b.x, b.y))[0] || null; let j = m.caca && js.includes(m.presa) ? m.presa : null;
+    if (!j) { j = bravo && js.includes(m.bateu) ? m.bateu : perto(js.filter(q => this.dist(m, q.x, q.y) <= d.visao && this.ve(L, m.x, m.y, q.x, q.y))); if (j) { m.caca = true; m.presa = j; if (d.chefe) this.ev('chefeViu', { kind: m.kind }); } }
+    const dist = j ? this.dist(m, j.x, j.y) : 99; if (!j || casa > lim || (!bravo && dist > d.visao + 4)) { m.caca = false; m.presa = null; if (casa > 3) { m.volta = this.t; m.travou = 0; m.rota = null; return; } }
     const vel = d.vel * (this.t < (m.lento || 0) ? .5 : 1) * (m.furia ? 1.25 : 1);
-    if (!m.caca) { if (this.t >= m.pensa) { m.pensa = this.t + 1 + this.rnd() * 3; if (longe || cheb(m.x, m.y, ...m.casa) > 3) { const cam = this.caminho(L, m, (x, y) => cheb(x, y, ...m.casa) <= 1, 500); if (cam) this.mover(L, m, cam[0][0] - m.x, cam[0][1] - m.y, vel); m.pensa = this.t + .2; } else { const [dx, dy] = DIRS[this.ri(0, 3)]; if (!this.portalEm(L, m.x + dx, m.y + dy)) this.mover(L, m, dx, dy, vel * .6); } } if (m.vida < m.max && this.t - (m.bravo || 0) > 12) m.vida = Math.min(m.max, m.vida + m.max * .02); return; }
+    if (!m.caca) { if (this.t >= m.pensa) { m.pensa = this.t + 1 + this.rnd() * 3; const [dx, dy] = DIRS[this.ri(0, 3)]; if (!this.portalEm(L, m.x + dx, m.y + dy)) this.mover(L, m, dx, dy, vel * .6); } if (m.vida < m.max && this.t - (m.bravo || 0) > 12) m.vida = Math.min(m.max, m.vida + m.max * .02); return; }
+    if (this.fugir(L, m, j, vel, lim)) return;
     if (d.chefe && !m.furia && m.vida < m.max * .5) { m.furia = true; m.pausa = this.t + 1.2; m.golpe = this.t + 1.3; m.espG.enxurrada = 0; this.ev('furia', { x: m.x + .5, y: m.y + .5 }); return; }
     // golpe avisado
     if (this.t >= m.golpe && this.ve(L, m.x, m.y, j.x, j.y)) {
@@ -1029,6 +1059,23 @@ class Mundo {
       m.pensa = this.t + .12; const dx = Math.sign(j.x - m.x), dy = Math.sign(j.y - m.y); if (dist > 2 && this.ve(L, m.x, m.y, j.x, j.y) && !this.portalEm(L, m.x + dx, m.y + dy) && this.mover(L, m, dx, dy, vel)) return;
       const cam = this.caminho(L, m, (x, y) => { const t = m.tam - 1; const ax = j.x < x ? x - j.x : j.x > x + t ? j.x - x - t : 0, ay = j.y < y ? y - j.y : j.y > y + t ? j.y - y - t : 0; return Math.max(ax, ay) <= d.alcance; }, 420); if (cam) this.mover(L, m, cam[0][0] - m.x, cam[0][1] - m.y, vel); else m.pensa = this.t + .6;
     }
+  }
+  // quase morto: corre para o quadro vizinho mais longe da presa. Sem saída (parede ou fim da coleira), volta a lutar por uns segundos
+  fugir(L, m, j, vel, lim) {
+    const F = VE.BICHO.fuga; m.fugindo = false; if (m.d.chefe || m.vida >= m.max * F.vida || this.t < (m.acuado || 0)) return false;
+    const longe = (x, y) => Math.max(Math.abs(x - j.x), Math.abs(y - j.y)) + Math.hypot(x - j.x, y - j.y) / 50, agora = longe(m.x, m.y), v = Math.min(vel * F.vel, F.teto);
+    const saidas = DIRS.map(([a, b]) => [a, b, longe(m.x + a, m.y + b)]).filter(([a, b, q]) => q > agora && cheb(m.x + a, m.y + b, ...m.casa) <= lim && !this.portalEm(L, m.x + a, m.y + b)).sort((p, q) => q[2] - p[2]);
+    for (const [a, b] of saidas) if (this.mover(L, m, a, b, v)) { m.fugindo = true; return true; }
+    m.acuado = this.t + F.acuado; return false;
+  }
+  // alguém atrás do jogador, golpe marcado no chão ou dano recente
+  emPerigo() { const j = this.jog, L = this.L; return j.fase === 'vivo' && (L.avisos.length > 0 || this.t - j.ultimoGolpe < VE.AFK.calmo || L.ents.some(e => e.caca && e.presa === j)); }
+  // a caminho de casa: não morde, cura (menos o chefe) e só para no ponto. Se ficar preso e ninguém estiver vendo, reaparece no ponto (é o mesmo bicho, nunca outro)
+  voltar(L, m, js) {
+    if (this.t < m.pensa) return; if (!m.rota || !m.rota.length) m.rota = this.caminho(L, m, (x, y) => cheb(x, y, ...m.casa) <= 1, 9999);
+    if (m.rota) { const [x, y] = m.rota[0]; if (this.mover(L, m, x - m.x, y - m.y, m.d.vel * (this.t < (m.lento || 0) ? .5 : 1))) { m.rota.shift(); m.travou = 0; if (!m.d.chefe) m.vida = Math.min(m.max, m.vida + m.max * .05); return; } m.rota = null; }
+    m.pensa = this.t + .4; m.travou = m.travou || this.t; if (this.t - m.travou < 6 || js.some(q => this.dist(m, q.x, q.y) <= 10 || cheb(q.x, q.y, ...m.casa) <= 10)) return;
+    const q = this.livre(L, ...m.casa, m.tam, m) ? m.casa : this.livrePerto(L, ...m.casa, m.tam); if (q) { m.x = m.fx = q[0]; m.y = m.fy = q[1]; m.mt = -9; m.volta = 0; m.travou = 0; }
   }
   preparar(L, m, j, g) { // marca o chão, espera e bate
     const t = m.tam, tiles = [], ok = (x, y) => !(x < 0 || y < 0 || x >= L.mapa.w || y >= L.mapa.h) && !L.mapa.opaco[y * L.mapa.w + x], add = (x, y) => { if (ok(x, y)) tiles.push([x, y]); };
@@ -1062,8 +1109,9 @@ class Mundo {
   beirada(L, m, j) { let r = null, b = 99; for (let y = m.y - 1; y <= m.y + m.tam; y++) for (let x = m.x - 1; x <= m.x + m.tam; x++) if (this.livre(L, x, y, 1, j) && !this.portalEm(L, x, y)) { const d = Math.hypot(x - j.x, y - j.y); if (d < b) { b = d; r = [x, y]; } } return r; }
 
   // ------------------------------------------------------------ salvar
+  tempos(j) { const f = v => Math.max(0, Math.round(((v || 0) - this.t) * 10) / 10), g = {}; for (const k in j.grupo) if (f(j.grupo[k])) g[k] = f(j.grupo[k]); return { beber: f(j.beber), casco: f(j.cascoAte), espera: j.espera.map(f), grupo: g }; }
   retrato() { // parte do estado que vai para o save
-    const j = this.jog; let jog = null; if (j && j.fase !== 'fim') { jog = {}; for (const k of ['nome', 'voc', 'visual', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
+    const j = this.jog; let jog = null; if (j && j.fase !== 'fim') { jog = {}; for (const k of ['pid', 'mortes', 'nome', 'voc', 'visual', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.tempos = this.tempos(j); jog.pontos = this.retratoPontos(); jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
     return JSON.parse(JSON.stringify({ hora: this.hora, conta: this.conta, jogador: jog, chao: this.chaoParaSave(), limpoEm: this.limpoEm }));
   }
 }
@@ -1073,13 +1121,17 @@ VE.atalhosPadrao = voc => ['caldo', 'cha', 'caldao', 'chazao', 'pao', 'torta', .
 // mapa explorado: 1 bit por quadro, em base64
 VE.paraB64 = v => { let s = ''; for (let i = 0; i < v.length; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (v[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
 VE.deB64 = (t, m) => { const v = new Uint8Array(m.w * m.h); try { const s = atob(t); for (let i = 0; i < v.length; i++) v[i] = s.charCodeAt(i >> 3) >> (i & 7) & 1; } catch { } return v; };
+VE.novoPid = () => 'p' + [...crypto.getRandomValues(new Uint8Array(9))].map(x => x.toString(16).padStart(2, '0')).join('');
+// personagem de antes desta versão: número tirado dele mesmo, igual em todo aparelho e no servidor
+VE.pidDe = j => j.pid || `antigo:${j.nome}|${j.voc}|${j.visual ? [j.visual.pele, j.visual.corte, j.visual.cabelo].join('.') : ''}`.slice(0, 80);
+VE.mortesDe = j => Math.max(j.mortes || 0, j.vidaExtra > 0 ? 0 : 1);
 VE.contaNova = () => ({ bau: [], pratas: 0, parede: [], melhorNivel: 0 });
 })();
 </script>
 <script>
 // VIDA EXTRA, o jogo — salvar no aparelho (localStorage) com versão. A nuvem (nuvem.js) copia o que está aqui.
 (() => {
-const VE = globalThis.VE, BASE = 'vidaextra_jogo', VERSAO = 4; let CHAVE = BASE; // cada conta tem a sua vaga no aparelho; sem conta, a de sempre
+const VE = globalThis.VE, BASE = 'vidaextra_jogo', VERSAO = 5; let CHAVE = BASE; // cada conta tem a sua vaga no aparelho; sem conta, a de sempre
 // migracoes[n] transforma um save da versão n na versão n+1
 const migracoes = {
   // 1 → 2: perícias, fome, flechas, atalhos e equipamento por vocação. Nada do que o jogador tinha se perde.
@@ -1098,11 +1150,28 @@ const migracoes = {
   },
   // 3 → 4: itens novos. O número sobe para um jogo desatualizado não abrir o save e perder os itens que não conhece
   3(d) { if (d.jogador) d.novidades = true; return d; },
+  // 4 → 5: cada personagem tem um número e um contador de mortes
+  4(d) { const j = d.jogador; if (j) { j.mortes = VE.mortesDe(j); j.pid = VE.pidDe(j); } return d; },
 };
+// mortes que este aparelho conhece: { pid: { m: quantas, fim } }. Só sobem. Valem para todas as contas e abas, então cópia antiga não desfaz morte
+const CH_MORTES = 'vidaextra_mortes'; let mortesMem = {};
+const leMortes = () => { try { return JSON.parse(localStorage.getItem(CH_MORTES)) || {}; } catch { return mortesMem; } };
+const nova = (r, pid, m, fim) => { const a = r[pid]; if (a && a.m >= m && (a.fim || !fim)) return false; r[pid] = { m: Math.max(m, a ? a.m : 0), fim: !!(fim || (a && a.fim)), em: Date.now() }; return true; };
+const guardaMortes = r => { const k = Object.keys(r); if (k.length > 200) for (const q of k.sort((a, b) => r[a].em - r[b].em).slice(0, k.length - 200)) delete r[q]; mortesMem = r; try { localStorage.setItem(CH_MORTES, JSON.stringify(r)); } catch { } };
 let memoria = null;
 const loja = { ler() { try { return localStorage.getItem(CHAVE); } catch { return memoria; } }, apagar() { memoria = null; try { localStorage.removeItem(CHAVE); } catch { } }, gravar(s) { memoria = s; try { localStorage.setItem(CHAVE, s); return true; } catch { return false; } } };
 VE.save = {
   VERSAO, get CHAVE() { return CHAVE; }, vaga(conta) { CHAVE = BASE + (conta ? ':' + conta : ''); memoria = null; }, apagar: loja.apagar, cru(d) { return loja.gravar(JSON.stringify(d)); },
+  anotaMorte(pid, m, fim) { const r = leMortes(); if (nova(r, pid, m, fim)) guardaMortes(r); },
+  // o save está atrás de uma morte já conhecida?
+  atrasado(d, r = leMortes()) { const j = d && d.jogador, a = j && r[VE.pidDe(j)]; return !!a && (a.fim || a.m > VE.mortesDe(j)); },
+  // aplica a morte que faltava, do mesmo jeito que o jogo faria
+  corrige(d, r = leMortes()) {
+    if (!this.atrasado(d, r)) return d; const j = d.jogador, pid = VE.pidDe(j), a = r[pid]; d.corrigido = true;
+    if (a.fim) { if (!d.conta.parede.some(p => p.pid === pid)) d.conta.parede.push({ nome: j.nome, voc: j.voc, nivel: j.nivel, pid }); d.conta.melhorNivel = Math.max(d.conta.melhorNivel || 0, j.nivel); d.jogador = null; }
+    else { if (j.bolsa.length || j.pratas) j.perdida = { mapa: j.mapa, x: j.x, y: j.y, itens: j.bolsa, pratas: j.pratas }; Object.assign(j, { vidaExtra: 0, mortes: a.m, bolsa: [], pratas: 0, renascer: 1 }); delete j.pontos; }
+    return d;
+  },
   carregar() {
     let d = null; try { d = JSON.parse(loja.ler()); } catch { }
     if (!d || typeof d.versao !== 'number' || d.versao > VERSAO) return { versao: VERSAO, hora: 200, conta: VE.contaNova(), jogador: null, opcoes: {}, chao: {}, limpoEm: Date.now() };
@@ -1110,7 +1179,7 @@ VE.save = {
     d.conta = Object.assign(VE.contaNova(), d.conta); d.opcoes = d.opcoes || {}; d.chao = d.chao || {}; for (const k in d.chao) { if (!VE.MAPAS[k]) { delete d.chao[k]; continue; } for (const s of d.chao[k]) s.itens = (s.itens || []).filter(b => b && VE.ITENS[b.id]); d.chao[k] = d.chao[k].filter(s => s.itens.length || s.pratas); }
     // itens que não existem mais saem sem quebrar o save
     const ok = b => b && VE.ITENS[b.id]; d.conta.bau = d.conta.bau.filter(ok); if (d.jogador) { d.jogador.bolsa = d.jogador.bolsa.filter(ok); for (const k in d.jogador.equip) if (!ok(d.jogador.equip[k])) delete d.jogador.equip[k]; if (!VE.MAPAS[d.jogador.mapa]) { d.jogador.mapa = 'vau';[d.jogador.x, d.jogador.y] = VE.MAPAS.vau.chegada; } }
-    return d;
+    return this.corrige(d);
   },
   gravar(d) { return loja.gravar(JSON.stringify({ versao: VERSAO, quando: Date.now(), ...d })); },
 };
@@ -1120,7 +1189,7 @@ VE.save = {
 // VIDA EXTRA, o jogo — conta, save na nuvem, hora do servidor e chat. Sem endereço em config.js, nada disto liga.
 // Regra de ouro: nenhum progresso some calado. Quando dois saves divergem, o jogador escolhe, e o outro vira cópia guardada.
 (() => {
-const VE = globalThis.VE, URL_ = (VE.SERVIDOR || '').replace(/\/+$/, ''), CH_SESSAO = 'vidaextra_sessao', CH_VISITA = 'vidaextra_visita';
+const VE = globalThis.VE, URL_ = (VE.SERVIDOR || '').replace(/\/+$/, ''), CH_SESSAO = 'vidaextra_sessao', CH_VISITA = 'vidaextra_visita', CH_FILA = 'vidaextra_fila_mortes';
 const ls = { ler(k) { try { return localStorage.getItem(k); } catch { return null; } }, por(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
 const codigo = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
 const temProgresso = s => !!(s && (s.jogador || (s.conta && (s.conta.pratas || s.conta.bau.length || s.conta.parede.length))));
@@ -1132,7 +1201,7 @@ VE.nuvem = {
   // chamado antes de ler o save: escolhe a vaga (visita ou conta)
   preparar(app) { this.app = app; if (!URL_) return; try { this.sess = JSON.parse(ls.ler(CH_SESSAO)); } catch { } if (!this.sess || !this.sess.conta) this.sess = null; VE.save.vaga(this.sess ? this.sess.conta : ''); if (this.dentro) this.buscando = true; else if (this.sess) this.estado = 'vencida'; },
   async iniciar() {
-    if (!URL_) return; setInterval(() => this.tique(), 5000); addEventListener('online', () => { this.tentar = 0; this.tique(); }); addEventListener('pagehide', () => this.despedir()); addEventListener('visibilitychange', () => { if (document.hidden) this.despedir(); else if (this.dentro && !this.ws) this.conectar(); });
+    if (!URL_) return; setInterval(() => this.tique(), 2000); addEventListener('online', () => { this.tentar = 0; this.morteEm = 0; this.tique(); }); addEventListener('pagehide', () => this.despedir()); addEventListener('visibilitychange', () => { if (document.hidden) this.despedir(); else if (this.dentro && !this.ws) this.conectar(); });
     const fim = () => { if (this.buscando) { this.buscando = false; this.redesenha(); } }; setTimeout(fim, 7000); setTimeout(() => { this.esperandoHora = false; }, 4000);
     this.pede('GET', '/api/hora').catch(() => { }).finally(() => { this.esperandoHora = false; }); if (this.dentro) { this.app.rede = this.novaRede(); this.conectar(); await this.sincroniza(); } fim();
   },
@@ -1146,6 +1215,16 @@ VE.nuvem = {
   guardaSessao() { ls.por(CH_SESSAO, this.sess ? JSON.stringify(this.sess) : null); },
   venceu() { if (!this.sess) return; this.sess.token = null; this.guardaSessao(); this.desliga(); this.muda('vencida'); if (this.app.mundo) this.app.ui.recado('Sua conta saiu. Entre de novo para salvar na nuvem.'); },
 
+  // ------------------------------------------------------------ mortes: aviso curto, separado do save, guardado até o servidor confirmar
+  fila() { try { return JSON.parse(ls.ler(CH_FILA)) || []; } catch { return []; } },
+  morreu(pid, mortes, fim) { if (!this.sess) return; ls.por(CH_FILA, JSON.stringify([...this.fila().filter(q => q.pid !== pid || q.conta !== this.sess.conta), { conta: this.sess.conta, pid, mortes, fim: !!fim }].slice(-20))); this.esperaMorte = 0; this.avisaMortes(true); this.tentar = Date.now() + 1500; },
+  async avisaMortes(ja) {
+    if (!this.dentro || (this.avisando && !ja)) return; const conta = this.sess.conta, l = this.fila().filter(q => q.conta === conta); if (!l.length) return; this.avisando = true;
+    try { await this.pede('POST', '/api/morte', { mortes: l.map(({ pid, mortes, fim }) => ({ pid, mortes, fim })) }, { keepalive: true }); ls.por(CH_FILA, JSON.stringify(this.fila().filter(q => q.conta !== conta || !l.some(p => p.pid === q.pid && p.mortes === q.mortes && p.fim === q.fim)))); this.esperaMorte = 0; }
+    catch { this.esperaMorte = Math.min(60000, (this.esperaMorte || 1500) * 2); this.morteEm = Date.now() + this.esperaMorte; } finally { this.avisando = false; }
+  },
+  aprende(l) { for (const q of l || []) VE.save.anotaMorte(q.pid, q.mortes, q.fim); },
+
   // ------------------------------------------------------------ save
   marca() { const s = this.app.save; return s.nuvem = s.nuvem || { rev: 0, sujo: false, envio: '' }; },
   pacote(s = this.app.save) { const { hora, chao, limpoEm, conta, jogador, opcoes, quando } = s; return { versao: VE.save.VERSAO, hora, chao, limpoEm, conta, jogador, opcoes, quando }; },
@@ -1153,18 +1232,24 @@ VE.nuvem = {
   // o jogo acabou de salvar no aparelho
   mudou() { if (this.sess) { this.marca().sujo = true; this.ger++; } },
   logo() { if (this.dentro) this.tentar = Math.min(this.tentar || Infinity, Math.max(Date.now() + 3000, this.ultima + 20000)); },
-  tique() { if (!this.dentro || this.buscando || this.estado === 'conflito' || this.estado === 'versao') return; const t = Date.now(); if (this.marca().sujo && (this.tentar ? t >= this.tentar : t - this.ultima > 120000)) this.estado === 'fora' ? this.sincroniza() : this.subir(); },
-  despedir() { if (!this.dentro || !this.marca().sujo || this.enviando || this.estado === 'conflito' || this.estado === 'versao' || Date.now() - this.ultima < 2000) return; this.subir({ keepalive: true }); },
+  tique() { if (this.dentro && Date.now() >= (this.morteEm || 0)) this.avisaMortes(); if (!this.dentro || this.buscando || this.estado === 'conflito' || this.estado === 'versao') return; const t = Date.now(); if (this.marca().sujo && (this.tentar ? t >= this.tentar : t - this.ultima > 60000)) this.estado === 'fora' ? this.sincroniza() : this.subir(); },
+  despedir() { this.avisaMortes(true); if (!this.dentro || !this.marca().sujo || this.enviando || this.estado === 'conflito' || this.estado === 'versao' || Date.now() - this.ultima < 2000) return; this.subir({ keepalive: true }); },
   async quieto() { for (let i = 0; this.enviando && i < 80; i++) await new Promise(r => setTimeout(r, 200)); },
   async subir({ motivo, base, keepalive } = {}) {
-    if (motivo) await this.quieto(); if (!this.dentro || this.enviando) return false; this.envios = (this.envios || 0) + 1; const n = this.marca(), dono = this.sess.conta, g = this.ger, envio = codigo(); n.envio = envio; this.grava(); const c = { base: base ?? n.rev, envio, dados: this.pacote(), ...(motivo ? { motivo: 1 } : {}) }, pronto = JSON.stringify(c); if (keepalive && new Blob([pronto]).size > 60000) keepalive = false; // limite do navegador para envio ao fechar
+    if (motivo) await this.quieto(); this.negado = ''; if (!this.dentro || this.enviando) return false; this.envios = (this.envios || 0) + 1; const n = this.marca(), dono = this.sess.conta, g = this.ger, envio = codigo(); n.envio = envio; this.grava(); const c = { base: base ?? n.rev, envio, dados: this.pacote(), ...(motivo ? { motivo: 1 } : {}) }, pronto = JSON.stringify(c); if (keepalive && new Blob([pronto]).size > 60000) keepalive = false; // limite do navegador para envio ao fechar
     this.enviando = true; this.ultima = Date.now(); this.tentar = 0; if (!keepalive) this.muda('enviando');
     try { const r = await this.pede('PUT', '/api/save', c, { keepalive, pronto }); if (!this.sess || this.sess.conta !== dono) return false; const m = this.marca(); m.rev = r.rev; if (this.ger === g) m.sujo = false; this.grava(); this.muda('ok'); return true; }
-    catch (e) { if (this.sess && this.sess.conta === dono && this.dentro) { if (e.st === 409) this.conflito(e.d.save); else { this.tentar = Date.now() + (e.d.segundos ? e.d.segundos * 1000 : 30000); this.muda('fora'); } } return false; } finally { this.enviando = false; }
+    catch (e) { if (this.sess && this.sess.conta === dono && this.dentro) { if (e.d.erro === 'morte') this.recusado(e.d, motivo); else if (e.st === 409) this.conflito(e.d.save); else { this.tentar = Date.now() + (e.d.segundos ? e.d.segundos * 1000 : 30000); this.muda('fora'); } } return false; } finally { this.enviando = false; }
+  },
+  // o servidor sabe de uma morte que este save não tem
+  recusado(d, motivo) {
+    this.aprende(d.vidas); if (!VE.save.atrasado(this.app.save)) { this.tentar = Date.now() + 500; this.muda('fora'); return; } // o pedido saiu antes da morte; o save de agora já tem
+    this.negado = 'Esse caçador já morreu depois desse ponto. A morte não volta atrás.'; if (motivo) { this.muda('ok'); return; }
+    this.pede('POST', '/api/copias', { dados: this.pacote() }).catch(() => { }); if (d.save) this.adotar(d.save); else this.app.sair(); this.app.ui.nota('Este caçador morreu em outro aparelho. Vale o que aconteceu lá.');
   },
   // compara aparelho e nuvem. Só troca sozinho quando não há nada a perder.
   async sincroniza() {
-    if (!this.dentro || this.enviando) return; const dono = this.sess.conta, env0 = this.envios; let r; try { r = (await this.pede('GET', '/api/save')).save; } catch (e) { if (this.dentro) { this.tentar = Date.now() + 30000; this.muda('fora'); } return; } if (!this.sess || this.sess.conta !== dono || this.envios !== env0) return; const n = this.marca(), s = this.app.save;
+    if (!this.dentro || this.enviando) return; const dono = this.sess.conta, env0 = this.envios; let r; await this.avisaMortes(); try { const q = await this.pede('GET', '/api/save'); this.aprende(q.vidas); r = q.save; } catch (e) { if (this.dentro) { this.tentar = Date.now() + 30000; this.muda('fora'); } return; } if (!this.sess || this.sess.conta !== dono || this.envios !== env0) return; const n = this.marca(), s = this.app.save;
     if (!r) { n.rev = 0; if (temProgresso(s)) await this.subir(); else this.muda('ok'); return; }
     if (r.rev === n.rev || (n.envio && r.envio === n.envio)) { n.rev = r.rev; if (n.sujo) await this.subir(); else { this.grava(); this.muda('ok'); } return; }
     if (!n.sujo || !temProgresso(s)) return this.adotar(r); this.conflito(r);
@@ -1175,7 +1260,7 @@ VE.nuvem = {
   conflito(r) {
     if (r.dados.versao > VE.save.VERSAO) return this.muda('versao'); this.muda('conflito'); const ui = this.app.ui, volta = () => { if (this.app.mundo) ui.limpar(); else ui.titulo(); };
     ui.escolhaSave('Dois progressos diferentes', 'Você jogou em outro aparelho. Com qual quer seguir? O outro fica nas cópias guardadas da sua conta.', this.app.save, r.dados, {
-      local: async () => { this.estado = ''; if (await this.subir({ motivo: 1, base: r.rev })) { volta(); ui.recado('Pronto. O outro ficou guardado.', 'ouro'); } else if (this.estado !== 'conflito') { this.estado = 'conflito'; return 'Sem conexão. Nada foi trocado. Tente de novo.'; } },
+      local: async () => { this.estado = ''; if (await this.subir({ motivo: 1, base: r.rev })) { volta(); ui.recado('Pronto. O outro ficou guardado.', 'ouro'); } else if (this.estado !== 'conflito') { this.estado = 'conflito'; return this.negado || 'Sem conexão. Nada foi trocado. Tente de novo.'; } },
       nuvem: async () => { try { await this.pede('POST', '/api/copias', { dados: this.pacote() }); } catch (e) { return e.message + ' Nada foi trocado.'; } this.adotar(r); },
       depois: volta });
   },
@@ -1183,10 +1268,10 @@ VE.nuvem = {
   visita(v) {
     const ui = this.app.ui, feito = () => ls.por(CH_VISITA, String(v.quando)); this.estado = 'conflito';
     ui.escolhaSave('Este aparelho tem outro progresso', 'Ele foi feito sem conta. Com qual quer seguir nesta conta? O outro fica nas cópias guardadas.', v, this.app.save, {
-      local: async () => { const antes = this.app.save, n = this.marca(); this.app.save = { ...v, nuvem: { ...n, sujo: true } }; this.ger++; this.estado = ''; if (await this.subir({ motivo: 1 })) { feito(); ui.titulo(); return; } if (this.estado === 'conflito') return; this.app.save = antes; this.grava(); this.estado = 'conflito'; return 'Sem conexão. Nada foi trocado. Tente de novo.'; },
+      local: async () => { const antes = this.app.save, n = this.marca(); this.app.save = { ...v, nuvem: { ...n, sujo: true } }; this.ger++; this.estado = ''; if (await this.subir({ motivo: 1 })) { feito(); ui.titulo(); return; } if (this.estado === 'conflito') return; this.app.save = antes; this.grava(); this.estado = 'conflito'; return this.negado || 'Sem conexão. Nada foi trocado. Tente de novo.'; },
       nuvem: async () => { try { await this.pede('POST', '/api/copias', { dados: this.pacote(v) }); } catch (e) { return e.message + ' Nada foi trocado.'; } feito(); this.estado = 'ok'; ui.titulo(); } });
   },
-  async restaurar(c) { const s = this.app.save; if (c.dados.versao > VE.save.VERSAO) throw Error('Essa cópia é de uma versão mais nova do jogo. Recarregue a página.'); VE.save.cru({ ...c.dados, nuvem: { ...this.marca(), sujo: true } }); this.app.save = VE.save.carregar(); this.ger++; if (await this.subir({ motivo: 1 })) return; if (this.estado === 'conflito') return; this.app.save = s; this.grava(); throw Error('Sem conexão. Nada foi trocado.'); },
+  async restaurar(c) { const s = this.app.save; if (VE.save.atrasado(c.dados)) throw Error('Esse caçador já morreu depois dessa cópia. A morte não volta atrás.'); if (c.dados.versao > VE.save.VERSAO) throw Error('Essa cópia é de uma versão mais nova do jogo. Recarregue a página.'); VE.save.cru({ ...c.dados, nuvem: { ...this.marca(), sujo: true } }); this.app.save = VE.save.carregar(); this.ger++; if (await this.subir({ motivo: 1 })) return; if (this.estado === 'conflito') return; this.app.save = s; this.grava(); throw Error(this.negado || 'Sem conexão. Nada foi trocado.'); },
 
   // ------------------------------------------------------------ conta
   async entrar(novo, usuario, senha) {
@@ -1209,6 +1294,7 @@ VE.nuvem = {
     w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
     w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
   },
+  voltaChat() { if (this.dentro && !this.app.rede) { this.app.rede = this.novaRede(); this.conectar(); } },
   desliga() { clearTimeout(this.tw); const w = this.ws; this.ws = null; if (w) try { w.close(1000); } catch { } this.app.rede = null; this.app.ui.chatMudou(); },
 };
 })();
@@ -1919,11 +2005,14 @@ class Interface {
     if (tudo) { k.chatL.replaceChildren(); for (const f of r.falas) this.chatChegou(f, 1); }
   }
   chatChegou({ de, txt }, velha) { if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
+  // contagem de quem ficou parado (0 = some) e aviso solto para a tela de título
+  contagem(s) { let q = document.getElementById('afk'); if (!s) { if (q) q.remove(); return; } if (!q) document.body.append(q = h('div', { id: 'afk', role: 'alert' })); q.textContent = `Você está aí? O jogo sai em ${s} s. Toque ou aperte uma tecla para ficar.`; }
+  nota(txt) { const v = document.getElementById('nota'); if (v) v.remove(); const q = h('div', { id: 'nota', role: 'status' }, txt); document.body.append(q); setTimeout(() => addEventListener('pointerdown', () => q.remove(), { once: true, capture: true }), 600); }
   recado(txt, cor) { if (!this.k) return; const r = this.k.rec; if (r.lastChild && r.lastChild.dataset.t === txt) return; const d = h('div', { cls: cor || '', 'data-t': txt }, txt); r.append(d); while (r.children.length > 3) r.firstChild.remove(); setTimeout(() => { d.style.opacity = 0; }, 2900); setTimeout(() => d.remove(), 3400); }
-  // o que acabou de ser pego: empilha, soma repetidos e some em 3 s
+  // o que acabou de ser pego: empilha, soma repetidos e some em 7 s
   pegou(id, n, raro) {
     if (!this.k || !n) return; const P = this.k.pegos; let d = [...P.children].find(q => q.dataset.id === id && !q.classList.contains('indo')); if (!d) { d = h('div', { 'data-id': id, cls: raro ? 'raro' : '' }); d.n = 0; P.append(d); while (P.children.length > 5) P.firstChild.remove(); } d.n += n; const it = { id };
-    d.replaceChildren(...(id === 'pratas' ? [h('b', { cls: 'preco' }, `+${d.n} prata${d.n > 1 ? 's' : ''}`)] : [icone(id), h('span', {}, I[id].nome), h('b', {}, '×' + d.n), this.selo(it)].filter(Boolean))); clearTimeout(d.t1); clearTimeout(d.t2); d.t1 = setTimeout(() => d.classList.add('indo'), 2700); d.t2 = setTimeout(() => d.remove(), 3000);
+    d.replaceChildren(...(id === 'pratas' ? [h('b', { cls: 'preco' }, `+${d.n} prata${d.n > 1 ? 's' : ''}`)] : [icone(id), h('span', {}, I[id].nome), h('b', {}, '×' + d.n), this.selo(it)].filter(Boolean))); clearTimeout(d.t1); clearTimeout(d.t2); d.t1 = setTimeout(() => d.classList.add('indo'), 6700); d.t2 = setTimeout(() => d.remove(), 7000);
   }
   // clique esquerdo do mouse: mostra o que é e o que o botão direito faz
   inspeciona(a, x, y) { this.app.sel = a ? { a, mapa: this.w.jog.mapa, ate: performance.now() + 7000 } : null; this.cache.insp = null; const q = this.k.insp; if (a) { q.style.left = Math.min(innerWidth - 250, x + 16) + 'px'; q.style.top = Math.min(innerHeight - 170, y + 14) + 'px'; } this.pintaInsp(); }
@@ -2112,29 +2201,42 @@ class Entrada {
   }
 }
 
+// uma aba por vez manda no save: sem isto, uma segunda aba parada desfaria uma morte
+const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minhaAba = v => { try { if (v) localStorage.setItem(CH_ABA, ABA); const a = localStorage.getItem(CH_ABA); return !a || a === ABA; } catch { return true; } };
+const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '6 (28/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '7 (28/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
   iniciar() {
     VE.nuvem.preparar(this); this.save = VE.save.carregar(); this.tela = new VE.Tela(document.getElementById('tela')); this.ui = new VE.Interface(this); this.entrada = new Entrada(this); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('toque'); VE.som.opcoes({ som: this.save.opcoes.som !== false, musica: this.save.opcoes.musica !== false });
-    document.getElementById('assim').onclick = () => document.body.classList.add('assim'); addEventListener('visibilitychange', () => { if (document.hidden) { this.salvar(); VE.som.pausar(true); if (this.jogando() && !this.mundo.L.mapa.seguro) this.ui.menu(); } else VE.som.pausar(false); }); addEventListener('pagehide', () => this.salvar()); this.tela.medir(); this.ui.titulo(); VE.nuvem.iniciar(); setInterval(() => this.vigiar(), 1000); this.antes = performance.now(); requestAnimationFrame(t => this.laco(t));
+    document.getElementById('assim').onclick = () => document.body.classList.add('assim'); addEventListener('visibilitychange', () => { if (document.hidden) { this.salvar(); VE.som.pausar(true); if (this.jogando() && !this.mundo.L.mapa.seguro) this.ui.menu(); } else VE.som.pausar(false); }); addEventListener('pagehide', () => this.salvar()); addEventListener('storage', e => { if (e.key === CH_ABA && this.mundo && !minhaAba()) this.outraAba(); }); this.tela.medir(); this.ui.titulo(); VE.nuvem.iniciar(); setInterval(() => { this.parado(); this.vigiar(); }, 1000); for (const q of ['pointerdown', 'keydown', 'wheel']) addEventListener(q, () => this.agiu(), { capture: true, passive: true }); addEventListener('pointermove', e => { if (e.buttons) this.agiu(); }, { capture: true, passive: true }); this.antes = performance.now(); requestAnimationFrame(t => this.laco(t));
   },
-  novoMundo() { const w = this.mundo = new VE.Mundo({ conta: this.save.conta, semente: (Date.now() ^ Math.random() * 1e9) >>> 0, hora: this.save.hora, chao: this.save.chao, limpoEm: this.save.limpoEm, relogio: this.relogio }); VE.paredeAtual = this.save.conta.parede; return w; },
-  criar(d) { this.novoMundo().novoJogador(d); this.entrar(); this.salvar(); this.ui.letreiro('Vau do Sino', this.mundo.bonusXp() > 1 ? `XP em DOBRO até o nível ${this.mundo.conta.melhorNivel}` : 'O Nico está perto do quadro de caçadas'); },
-  continuar() { const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { this.save.novidades = false; this.salvar(); this.ui.novidades(); } this.vigiar(); },
+  novoMundo() { const w = this.mundo = new VE.Mundo({ conta: this.save.conta, semente: (Date.now() ^ Math.random() * 1e9) >>> 0, hora: this.save.hora, chao: this.save.chao, limpoEm: this.save.limpoEm, relogio: this.relogio }); minhaAba(1); w.aoMorrer = (j, fim) => { VE.save.anotaMorte(j.pid, j.mortes, fim); this.salvar(); VE.nuvem.morreu(j.pid, j.mortes, fim); }; VE.paredeAtual = this.save.conta.parede; return w; },
+  // parado demais e fora de perigo: avisa com contagem, salva e volta ao título. Relógio de verdade, vale com a aba escondida
+  ultimaAcao: Date.now(), afkEm: 0,
+  agiu() { this.ultimaAcao = Date.now(); if (this.afkEm) { this.afkEm = 0; this.ui.contagem(0); } },
+  parado() {
+    if (!this.mundo || !this.mundo.jog) { this.ultimaAcao = Date.now(); return; } const j = this.mundo.jog, A = VE.AFK, t = Date.now(); if (this.entrada.joy || (j.querDir && !document.hidden)) return this.agiu();
+    if (j.fase !== 'vivo' || t - this.ultimaAcao < A.parado * 6e4 - A.aviso * 1000 || this.mundo.emPerigo()) { if (this.afkEm) { this.afkEm = 0; this.ui.contagem(0); } return; }
+    if (!this.afkEm) this.afkEm = t; const falta = Math.ceil(A.aviso - (t - this.afkEm) / 1000); if (falta > 0) return this.ui.contagem(falta);
+    this.afkEm = 0; this.ui.contagem(0); this.sair(); VE.nuvem.desliga(); this.ui.nota('Você ficou um tempo parado. O jogo salvou e saiu.');
+  },
+  criar(d) { VE.nuvem.voltaChat(); this.novoMundo().novoJogador(d); this.entrar(); this.salvar(); this.ui.letreiro('Vau do Sino', this.mundo.bonusXp() > 1 ? `XP em DOBRO até o nível ${this.mundo.conta.melhorNivel}` : 'O Nico está perto do quadro de caçadas'); },
+  outraAba() { this.mundo = null; this.ui.hud.hidden = true; VE.som.lugar(''); this.save = VE.save.carregar(); this.ui.titulo(); this.ui.nota('O jogo está aberto em outra aba. Continue por lá.'); },
+  continuar() { this.save = VE.save.carregar(); if (!this.save.jogador) return this.ui.titulo(); VE.nuvem.voltaChat(); const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { this.save.novidades = false; this.salvar(); this.ui.novidades(); } this.vigiar(); },
   vigiar() { if (!this.mundo || !this.mundo.jog || this.mundo.jog.fase === 'fim' || VE.nuvem.esperandoHora) return; this.mundo.vigiarChao(); this.eventos(); },
   entrar() { this.guia = this.sel = null; this.ui.limpar(); this.ui.montarHud(); this.tela.corta = true; this.tela.fx.length = 0; this.acumulo = 0; VE.som.lugar(this.mundo.L.mapa.tema); this.telaCheia(); },
   sair(semSalvar) { if (!semSalvar) this.salvar(); this.mundo = null; this.ui.hud.hidden = true; this.save = VE.save.carregar(); VE.som.lugar(''); this.ui.titulo(); if (VE.nuvem.dentro) VE.nuvem.sincroniza(); },
   telaCheia(forca) { if (!forca && !document.body.classList.contains('toque')) return; try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (p) p.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { })).catch(() => { }); } catch { } },
-  salvar() { if (!this.mundo) return; const r = this.mundo.retrato(); this.save.hora = r.hora; this.save.jogador = r.jogador; this.save.chao = r.chao; this.save.limpoEm = r.limpoEm; this.save.conta = r.conta; this.save.quando = Date.now(); VE.nuvem.mudou(); const ok = VE.save.gravar({ hora: r.hora, chao: r.chao, limpoEm: r.limpoEm, conta: r.conta, jogador: r.jogador, opcoes: this.save.opcoes, quando: this.save.quando, ...(this.save.nuvem ? { nuvem: this.save.nuvem } : {}) }); if (!ok && !this.semSave) { this.semSave = true; this.ui.recado('Este navegador não deixa salvar. O progresso some ao fechar.'); } this.ultimoSave = performance.now(); },
+  salvar() { if (!this.mundo) return; this.salvarEm = 0; if (!minhaAba()) return this.outraAba(); const r = this.mundo.retrato(); this.save.hora = r.hora; this.save.jogador = r.jogador; this.save.chao = r.chao; this.save.limpoEm = r.limpoEm; this.save.conta = r.conta; this.save.quando = Date.now(); VE.nuvem.mudou(); const ok = VE.save.gravar({ hora: r.hora, chao: r.chao, limpoEm: r.limpoEm, conta: r.conta, jogador: r.jogador, opcoes: this.save.opcoes, quando: this.save.quando, ...(this.save.nuvem ? { nuvem: this.save.nuvem } : {}) }); if (!ok && !this.semSave) { this.semSave = true; this.ui.recado('Este navegador não deixa salvar. O progresso some ao fechar.'); } this.ultimoSave = performance.now(); },
   comando(c) { if (!this.mundo) return; this.mundo.comando(c); this.eventos(); },
   usarPerto() { const u = this.mundo.aoAlcance(); if (u) this.comando({ tipo: 'usarPerto', alvo: u }); },
   eventos() {
     const w = this.mundo; if (!w) return; while (w.eventos.length) {
-      const e = w.eventos.shift(); this.tela.evento(e, w); VE.som.evento(e); if (['nivel', 'primeiraMorte', 'mortePraSempre', 'venceuChefe', 'missaoFeita'].includes(e.tipo)) VE.nuvem.logo();
+      const e = w.eventos.shift(); this.tela.evento(e, w); VE.som.evento(e); if (URGENTE.has(e.tipo) && !this.salvarEm) this.salvarEm = performance.now() + 250; if (['nivel', 'primeiraMorte', 'mortePraSempre', 'venceuChefe', 'missaoFeita'].includes(e.tipo)) VE.nuvem.logo();
       switch (e.tipo) {
         case 'aviso': this.ui.recado(e.txt, e.cor); break; case 'pegou': this.ui.pegou(e.id, e.n, e.raro); break; case 'moeda': this.ui.pegou('pratas', e.n || 0); break; case 'salvar': this.salvar(); break; case 'limpeza': this.ui.faixa(e.min === 1 ? 'Limpeza em 1 minuto!' : `Limpeza em ${e.min} minutos`, 'Tudo o que está no chão some às 5h.' + (e.perdida ? ' A bolsa que você perdeu também!' : ''), e.min); break; case 'limpou': this.ui.faixa('Limpeza das 5h feita', e.perdeu ? 'O chão foi limpo e a bolsa que você tinha perdido sumiu.' : 'Tudo o que estava no chão sumiu.'); break; case 'conversa': this.ui.conversa(e.npc); break; case 'placa': this.ui.placa(e); break; case 'dano': if (e.forte || e.crit || e.morreu) this.parada = Math.max(this.parada, e.crit ? .075 : .05); break; case 'ferido': if (e.golpe) this.parada = .06; break;
         case 'mapa': VE.som.lugar(w.L.mapa.tema); if (w.L.mapa.seguro && !w.jog.dicas.vender && w.valorSaque() >= 20) { w.jog.dicas.vender = 1; setTimeout(() => { if (this.mundo === w && w.L.mapa.seguro) this.ui.recado('Dona Cida, no Mercado, compra o seu saque.', 'ouro'); }, 1500); } this.ui.letreiro(e.nome, { esgoto1: 'Níveis 1 a 4', esgoto2: 'Níveis 5 a 8', covil: 'Nível 8 ou mais' }[e.id]); break; case 'chefeViu': this.ui.letreiro('Papo-de-Ferro', 'O jacaré acorrentado'); break; case 'furia': this.ui.recado('A corrente acendeu. Ele está mais rápido!', 'verde'); break;
@@ -2158,7 +2260,7 @@ const app = VE.app = {
   avancar(dt) { const w = this.mundo; this.acumulo += dt; let n = 0; while (this.acumulo >= PASSO && n++ < 6) { w.passo(PASSO); this.acumulo -= PASSO; this.eventos(); if (!this.mundo || this.ui.trava) { this.acumulo = 0; break; } } if (n >= 6) this.acumulo = 0; },
   laco(agora) {
     requestAnimationFrame(t => this.laco(t)); const dt = Math.min(.1, Math.max(0, (agora - this.antes) / 1000)); this.antes = agora; const w = this.mundo; if (!w) return;
-    if (this.parada > 0) this.parada -= dt; else if (this.jogando()) { this.entrada.quadro(dt); this.avancar(dt); } if (!this.mundo) return; this.tela.desenhar(w, w.t + this.acumulo, dt); this.seta(w.t + this.acumulo); this.ui.quadro(); VE.som.quadro(); if (agora - (this.ultimoSave || 0) > 10000) this.salvar();
+    if (this.parada > 0) this.parada -= dt; else if (this.jogando()) { this.entrada.quadro(dt); this.avancar(dt); } if (!this.mundo) return; this.tela.desenhar(w, w.t + this.acumulo, dt); this.seta(w.t + this.acumulo); this.ui.quadro(); VE.som.quadro(); if (agora - (this.ultimoSave || 0) > 3000 || (this.salvarEm && performance.now() >= this.salvarEm)) this.salvar();
     if (dt > 0 && dt < .1) { const q = this.quadros; q.push(dt); if (q.length >= 90) { const m = q.reduce((a, b) => a + b) / q.length; this.fps = 1 / m; q.length = 0; if (m > 1 / 38 && this.tela.maxDpr > 1) { this.tela.maxDpr = Math.max(1, Math.min(this.tela.dpr, this.tela.maxDpr) - .35); } } }
   },
 };
