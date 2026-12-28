@@ -14,12 +14,12 @@ window.VIDA_EXTRA = {
   nico: { nivel: 6, vida: 4, vidaMaxima: 110 },
 
   votacao: {
-    fecha: "2026-12-28T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Poço ou floresta?",
-    contexto: "A corrente levou o pai dele poço abaixo. A luz do poço apagou, e a arqueira que o atacou agora aponta para a floresta.",
+    fecha: "2026-12-29T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Matar ou poupar?",
+    contexto: "Falta um golpe só. Mas o monstro da mata não estava caçando: ele tem um filhote.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "POÇO", cor: "azul", texto: "Ele pula agora, atrás do pai, sozinho e com 4 de vida." },
-      { palavra: "FLORESTA", cor: "coral", texto: "Ele ganha uma arqueira, mas o pai fica esperando." }
+      { palavra: "MATAR", cor: "coral", texto: "O Nico fica mais forte e todos saem vivos, mas o filhote fica sozinho." },
+      { palavra: "POUPAR", cor: "azul", texto: "A mãe se levanta, com o Nico em 4 de vida e uma arqueira ferida." }
     ]
   },
 
@@ -67,10 +67,18 @@ window.VIDA_EXTRA = {
     {
       parte: 6, titulo: "Sete flechas", capa: "img/capa-6.webp",
       resumo: "A corrente leva o pai. Na frente do poço, uma arqueira gasta sete flechas em cima do Nico.",
-      opcoes: ["POÇO", "FLORESTA"], venceu: "",      // vazio = votação aberta
+      opcoes: ["POÇO", "FLORESTA"], venceu: "FLORESTA",
       instagram: "https://www.instagram.com/reel/Dhd1948uAEG/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7724091554310212884",
       youtube: "https://www.youtube.com/shorts/hO8z4eWjiHg"
+    },
+    {
+      parte: 7, titulo: "Falta um golpe", capa: "img/capa-7.webp",
+      resumo: "Na mata, quem faz barulho morre. E o monstro não estava caçando.",
+      opcoes: ["MATAR", "POUPAR"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/Dhga5NRg3Pt/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7724462868426427656",
+      youtube: ""
     }
   ],
 
