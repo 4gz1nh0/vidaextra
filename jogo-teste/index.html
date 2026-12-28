@@ -433,6 +433,9 @@ VE.VISUAL = {
 VE.visualOk = v => Object.fromEntries(Object.entries(VE.VISUAL).map(([k, l]) => [k, v && Number.isInteger(v[k]) && v[k] >= 0 && v[k] < l.length ? v[k] : 0]));
 
 VE.NIVEL_MAX = 20;
+// quadros por segundo andando. ids = itens vestidos. Quem anda e quem confere (o servidor) usam a mesma conta
+VE.velocidade = (nivel, ids, rua) => { let v = (VE.PASSO.base + VE.PASSO.porNivel * (nivel - 1)) * (rua ? VE.PASSO.rua : 1); for (const id of ids) v *= 1 + (VE.ITENS[id].vel || 0); return v; };
+VE.RUMOS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]; // passos na rede: 0 = cima, no sentido do relógio
 // morte: o caçador sempre volta no templo. Com o sininho inteiro, sem perda (ele quebra). Sem ele: xp = parte da experiência total,
 // item = chance de CADA item equipado cair; até o nível 'protegido' não perde experiência nem equipado; fraco = segundos (de jogo) enfraquecido
 VE.MORTE = { xp: .10, item: .10, protegido: 5, fraco: 600, fracoDano: .8, fracoRegen: .5 };
@@ -787,7 +790,7 @@ class Mundo {
   ataque() { const j = this.jog, a = j.equip.arma, i = a && VE.ITENS[a.id], f = this.flecha(); return ((i ? i.atq + (a.mais || 0) * VE.FORJA.porNivel : 2) + (f ? VE.ITENS[f].atq : 0)) * this.fator(j.voc === 'luz' ? 'magia' : 'arma') + j.nivel; }
   defesa() { let d = this.voc().defesa; for (const k in this.jog.equip) { const a = this.jog.equip[k]; if (a && k !== 'arma' && k !== 'escudo') d += (VE.ITENS[a.id].def || 0) + (a.mais || 0); } return d; }
   bloqueio() { const e = this.jog.equip.escudo; return ((e ? (VE.ITENS[e.id].def + (e.mais || 0)) * (this.voc().braco || 1) : 0) + this.voc().bloqueio) * this.fator('defesa'); }
-  velocidade() { let v = (VE.PASSO.base + VE.PASSO.porNivel * (this.jog.nivel - 1)) * (this.L.mapa.seguro ? VE.PASSO.rua : 1); for (const k in this.jog.equip) { const a = this.jog.equip[k]; if (a) v *= 1 + (VE.ITENS[a.id].vel || 0); } return v; }
+  velocidade() { return VE.velocidade(this.jog.nivel, Object.values(this.jog.equip).filter(Boolean).map(a => a.id), this.L.mapa.seguro); }
   podeUsar(d) { const j = this.jog; return !((d.voc && d.voc !== j.voc) || (d.vocs && !d.vocs.includes(j.voc))); }
   // por que não dá para usar: null (dá), 'voc' (outra vocação, nunca vai dar) ou 'nivel' (ainda não)
   motivo(id) { const d = VE.ITENS[id], j = this.jog; if (!d || !(VE.LUGARES[d.tipo] || d.tipo === 'consumo' || d.tipo === 'municao')) return null; if (!this.podeUsar(d)) { const n = (d.vocs || [d.voc]).map(v => VE.VOCACOES[v].nome).join(' e '); return { tipo: 'voc', selo: 'vocação', curto: 'Só ' + n, txt: `Você não pode usar: é só para ${n}.` }; } if (d.nivel > j.nivel) return { tipo: 'nivel', selo: 'Nv ' + d.nivel, curto: 'Nv ' + d.nivel, txt: `Ainda não: pede nível ${d.nivel}, e você está no ${j.nivel}.` }; return null; }
@@ -1349,6 +1352,60 @@ VE.save = {
 })();
 </script>
 <script>
+// VIDA EXTRA, o jogo — os outros jogadores em Vau. Usa a conexão do chat (nuvem.js). Aqui eles só aparecem: não bloqueiam, não lutam, não mexem no save.
+// O que eu ando sai em pacotes: o primeiro passo na hora, os seguintes no máximo a cada JUNTA. Parado, não manda nada.
+(() => {
+const VE = globalThis.VE, R = VE.RUMOS, JUNTA = 500, ATRASO = .55, agora = () => performance.now() / 1000;
+const dirDe = (dx, dy) => dx ? (dx > 0 ? 'r' : 'l') : dy > 0 ? 'b' : 'c';
+VE.presenca = {
+  outros: new Map(), pode: false, dentro: false, la: false, // la: o servidor me tem na cidade
+  pedir: 0, passos: '', ultimo: 0, pos: null, cara: '',
+  iniciar(app) { this.app = app; setInterval(() => this.tique(), 250); },
+  manda(d) { const w = VE.nuvem.ws; if (!w || w.readyState !== 1) return false; w.send(JSON.stringify(d)); this.ultimo = performance.now(); return true; },
+  // a conexão abriu com um servidor que conhece Vau
+  ligou(pode) { this.caiu(); this.pode = !!pode; this.tique(); },
+  caiu() { this.pode = this.dentro = this.la = false; this.pedir = 0; this.passos = ''; this.pos = null; this.outros.clear(); },
+  eu() { const w = this.app.mundo, j = w && w.jog; return j && j.mapa === 'vau' && j.fase === 'vivo' ? j : null; },
+  aparencia(j) { const eq = {}; for (const k in VE.LUGARES) if (j.equip[k]) eq[k] = j.equip[k].id; return { voc: j.voc, nv: j.nivel, vis: j.visual, eq }; },
+  tique() {
+    if (!this.pode) return; const j = this.eu(), t = performance.now();
+    if (!j) { if (this.la) { this.manda({ t: 'vauSai' }); this.la = false; this.dentro = false; this.passos = ''; this.pos = null; this.outros.clear(); this.pedir = 0; } return; }
+    const v = this.aparencia(j), cara = JSON.stringify(v);
+    if (!this.dentro) { if (t < this.pedir) return; this.pedir = t + 5000; this.cara = cara; this.passos = ''; this.pos = [j.x, j.y, j.dir]; this.la = true; this.manda({ t: 'vauEntra', x: j.x, y: j.y, d: j.dir, v }); return; }
+    if (cara !== this.cara && t - this.ultimo > JUNTA) { this.cara = cara; this.manda({ t: 'vauMuda', v }); } this.passo();
+  },
+  // chamado a cada passo do mundo: anota o que mudou desde a última vez
+  passo() {
+    if (!this.pos || !this.pode) return; const j = this.eu(); if (!j) return; const p = this.pos;
+    if (Math.max(Math.abs(j.x - p[0]), Math.abs(j.y - p[1])) > 4) { this.dentro = false; this.pedir = 0; this.passos = ''; this.pos = null; return; } // passagem ou renascer: entra de novo no lugar certo
+    while (p[0] !== j.x || p[1] !== j.y) { const dx = Math.sign(j.x - p[0]), dy = Math.sign(j.y - p[1]); this.passos += R.findIndex(q => q[0] === dx && q[1] === dy); p[0] += dx; p[1] += dy; p[2] = dirDe(dx, dy); }
+    if (p[2] !== j.dir) { this.passos = this.passos.replace(/[rlbc]$/, '') + j.dir; p[2] = j.dir; }
+    if (this.passos.length > 40) { this.dentro = false; this.pedir = performance.now() + 1000; this.passos = ''; return; }
+    if (this.dentro && this.passos && performance.now() - this.ultimo >= JUNTA && this.manda({ t: 'vauAnda', p: this.passos })) this.passos = '';
+  },
+  // ------------------------------------------------------------ o que chega
+  novo(d) { return { n: String(d.n).slice(0, 14), nome: String(d.n).slice(0, 14), x: d.x, y: d.y, fx: d.x, fy: d.y, mt: -9, md: .01, dir: d.d, fila: [], ...this.veste(d) }; },
+  veste(d) { const ids = Object.entries(d.eq || {}).filter(([, id]) => VE.ITENS[id]); return { voc: d.voc, nivel: d.nv, visual: d.vis, equip: Object.fromEntries(ids.map(([k, id]) => [k, { id }])), vel: VE.velocidade(d.nv, ids.map(q => q[1]), true) }; },
+  chegou(d) {
+    if (d.t === 'vau') { this.outros.clear(); this.dentro = !!this.eu(); for (const q of d.lista) if (VE.VOCACOES[q.voc]) this.outros.set(q.n, this.novo(q)); return; }
+    if (d.t === 'vauNao') { this.dentro = false; this.passos = ''; this.pedir = performance.now() + (d.cheia ? 60000 : 1500); return; } if (!this.dentro) return;
+    if (d.t === 'vauEntra') { if (!VE.VOCACOES[d.voc]) return; const e = this.outros.get(d.n); if (e && Math.max(Math.abs(e.x - d.x), Math.abs(e.y - d.y)) < 2) Object.assign(e, this.veste(d)); else this.outros.set(d.n, this.novo(d)); return; }
+    const e = this.outros.get(d.n); if (!e) return; if (d.t === 'vauSai') this.outros.delete(d.n); else if (d.t === 'vauMuda') { if (VE.VOCACOES[d.voc]) Object.assign(e, this.veste(d)); }
+    else if (d.t === 'vauAnda') { const t = agora(); if (!e.fila.length && t >= e.mt + e.md) { e.parte = t + ATRASO; if (e.x !== d.x || e.y !== d.y) { e.x = e.fx = d.x; e.y = e.fy = d.y; } } for (const q of d.p) e.fila.push(q); }
+  },
+  // anda com cada um pela fila. Folga de meio segundo para o passo não engasgar; se a fila cresce, apressa
+  quadro() {
+    const t = agora(); for (const e of this.outros.values()) {
+      let n = 0; while (e.fila.length && t >= e.parte && t >= e.mt + e.md && n++ < 60) {
+        const q = e.fila.shift(), d = R[q]; if (!d) { e.dir = q; continue; } const seguido = t - (e.mt + e.md) < .1, ini = seguido ? e.mt + e.md : t; e.fx = e.x; e.fy = e.y; e.x += d[0]; e.y += d[1]; e.dir = dirDe(...d); e.mt = ini; e.md = (d[0] && d[1] ? VE.PASSO.diagonal : 1) / e.vel * (e.fila.length > 12 ? .15 : e.fila.length > 4 ? .75 : 1);
+      }
+    } return this.outros;
+  },
+  lugar(e) { const f = Math.min(1, Math.max(0, (agora() - e.mt) / e.md)); return [e.fx + (e.x - e.fx) * f, e.fy + (e.y - e.fy) * f]; },
+};
+})();
+</script>
+<script>
 // VIDA EXTRA, o jogo — conta, save na nuvem, hora do servidor e chat. Sem endereço em config.js, nada disto liga.
 // Existe UM save por conta, o que está no servidor. O que foi jogado sem internet sobe se for do mesmo caçador e mais novo; senão vale o do servidor.
 (() => {
@@ -1451,11 +1508,11 @@ VE.nuvem = {
   conectar() {
     clearTimeout(this.tw); const rede = this.app.rede; if (!this.dentro || this.ws || !rede) return; let w; try { w = this.ws = new WebSocket(URL_.replace(/^http/, 'ws') + '/api/chat', ['vidaextra', this.sess.token]); } catch { return; } let pulso, resp = true; const ui = this.app.ui;
     w.onopen = () => { rede.ligado = true; rede.aviso = ''; this.espera = 0; pulso = setInterval(() => { if (!resp) return w.close(); resp = false; try { w.send('ping'); } catch { } }, 45000); ui.chatMudou(); };
-    w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
-    w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
+    w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
+    w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; VE.presenca.caiu(); rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
   },
   voltaChat() { if (this.dentro && !this.app.rede) { this.app.rede = this.novaRede(); this.conectar(); } },
-  desliga() { clearTimeout(this.tw); const w = this.ws; this.ws = null; if (w) try { w.close(1000); } catch { } this.app.rede = null; this.app.ui.chatMudou(); },
+  desliga() { clearTimeout(this.tw); const w = this.ws; this.ws = null; VE.presenca.caiu(); if (w) try { w.close(1000); } catch { } this.app.rede = null; this.app.ui.chatMudou(); },
 };
 })();
 </script>
@@ -1967,6 +2024,7 @@ class Tela {
     for (const s of L.chao) lista.push([(s.y + 1) * U - 12, () => { c.translate((s.x + .5) * U, (s.y + .8) * U); if (s.largado) { const it = s.itens[0]; A.elip(c, 0, 0, 13, 4.5, 'rgba(8,12,34,.35)', 0); c.save(); c.translate(0, -9 + Math.sin(agora * 2.4 + s.id) * 1.2); c.scale(.72, .72); A.icone(c, it.id); c.restore(); if (it.n > 1) this.texto(c, it.n, 13, 3, '#fff', 12); const mo = w.motivo(it.id); if (mo) this.texto(c, mo.curto, 0, -27, mo.tipo === 'voc' ? '#d9b3ff' : '#ffc36b', 11); return; } A.saco(c, s.raro, agora); if (s.raro && Math.random() < .1) this.faiscas((s.x + .5) * U, (s.y + .4) * U, 1, '#ffe27a', 30, -30, .8, 2); }]);
     if (j.perdida && j.perdida.mapa === L.id) { const p = j.perdida; lista.push([(p.y + 1) * U - 11, () => { c.translate((p.x + .5) * U, (p.y + .85) * U); A.bolsaPerdida(c, agora); }]); }
     for (const e of L.ents) { const [x, y] = w.pos(e, t); if (!ve(x, y)) continue; lista.push([(y + (e.tam || 1)) * U - 6, () => e.tipo === 'n' ? this.npc(c, w, e, x, y, t, dtR, agora) : this.monstro(c, w, e, x, y, t, dtR, agora, e === alvo)]); }
+    const outros = L.id === 'vau' ? [...VE.presenca.quadro().values()].map(e => [e, ...VE.presenca.lugar(e)]).filter(([, x, y]) => ve(x, y)) : []; for (const [e, x, y] of outros) lista.push([(y + 1) * U - 5.5, () => { const anda = this.fase(e, x, y, dtR, 4.6); c.translate((x + .5) * U, (y + .88) * U); A.pessoa(c, { ...A.doJogador(e), dir: e.dir, anda, passo: e._f, golpe: -1 }, agora); }]);
     if (j.fase === 'vivo') lista.push([(jy + 1) * U - 5, () => this.jogador(c, w, j, jx, jy, t, dtR, agora)]);
     for (const p of m.predios) { if (!ve(p.x + p.w / 2, p.y + p.h / 2, p.w + 3)) continue; const alvoA = dentro === p ? 0 : 1; let a = this.teto[p.id]; if (a == null) a = alvoA; a += (alvoA - a) * Math.min(1, dtR * 8); this.teto[p.id] = a; if (a < .02) continue; lista.push([(p.y + p.h) * U - 1, () => { const s = this.predio(p); c.globalAlpha = a; c.drawImage(s.cv, p.x * U - s.ox, p.y * U - s.oy, s.cv.width * U / this.px, s.cv.height * U / this.px); c.globalAlpha = 1; if (p.chamine && a > .9 && Math.random() < .09) this.addFx({ k: 'p', x: (p.x + p.w) * U - 66, y: p.y * U - 66, vx: 8, vy: -26, g: 0, cor: 'rgba(225,228,240,.5)', dur: 1.9, tam: 9 }); }]); }
     for (const f of this.fx) if (f.k === 'some' && agora - f.t0 < f.dur) lista.push([f.y + (f.tam - 1) * 24 + 12, () => this.pintaFx(c, f, (agora - f.t0) / f.dur, [0, 0])]);
@@ -1976,6 +2034,7 @@ class Tela {
     const jp = [(jx + .5) * U, (jy + .5) * U]; this.fx = this.fx.filter(f => agora - f.t0 < f.dur); for (const f of this.fx) if (f.k !== 'some') this.pintaFx(c, f, (agora - f.t0) / f.dur, jp);
     // nomes por cima de tudo
     for (const e of L.ents) { const [x, y] = w.pos(e, t); if (!ve(x, y, 0)) continue; if (e.tipo === 'n') { const p = m.predioEm(e.x, e.y); if (p && p !== dentro) continue; this.nomeNpc(c, w, e, x, y, agora); } else if (e === alvo || e.vida < e.max || e.d.chefe) this.barra(c, e, x, y, e === alvo); }
+    for (const [e, x, y] of outros) { const p = m.predioEm(e.x, e.y); if (!p || p === dentro) this.texto(c, `${e.n} · Nv ${e.nivel}`, (x + .5) * U, (y + .88) * U - 68, '#ffe9b0', 13); }
     if (j.fase === 'vivo') this.barrasJogador(c, w, j, jx, jy);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.baloes(c, w, L, m, dentro, jx, jy, t); if (this.dor > 0) { this.dor -= dtR * 2.4; const g = c.createRadialGradient(this.w / 2, this.h / 2, this.h * .35, this.w / 2, this.h / 2, this.w * .62); g.addColorStop(0, 'rgba(220,30,30,0)'); g.addColorStop(1, `rgba(220,30,30,${Math.max(0, this.dor) * .34})`); c.fillStyle = g; c.fillRect(0, 0, this.w, this.h); }
   }
@@ -2004,7 +2063,7 @@ class Tela {
     const agora = performance.now() / 1000; // o mesmo relógio de falar(): o da animação começa do zero e para com a aba escondida, e o balão ficava preso na tela
     for (const [quem, f] of [...this.falas].sort(([a], [b]) => (a === 'eu') - (b === 'eu'))) {
       const k = agora - f.em; if (k > f.dura) { this.falas.delete(quem); continue; } let x, y, alto; // alto: do pé até acima do nome e das barras (jogador) ou do nome e da marca de missão (morador)
-      if (quem === 'eu') { if (w.jog.fase !== 'vivo') continue; x = jx; y = jy; alto = 100; } else { const e = L.ents.find(e => e.id === quem && e.tipo === 'n'); if (!e) continue; const p = m.predioEm(e.x, e.y); if (p && p !== dentro) continue; [x, y] = w.pos(e, t); const n = VE.NPCS[e.kind]; alto = (A.VISUAIS[n.visual].tam || 1) * 56 + 27 + (n.acoes.includes('missoes') && w.missoesDe(n.nome)[0] ? 28 : 0); }
+      if (quem === 'eu') { if (w.jog.fase !== 'vivo') continue; x = jx; y = jy; alto = 100; } else if (typeof quem === 'string') { const e = VE.presenca.outros.get(quem.slice(2)); if (!e || L.id !== 'vau') continue; const p = m.predioEm(e.x, e.y); if (p && p !== dentro) continue; [x, y] = VE.presenca.lugar(e); alto = 88; } else { const e = L.ents.find(e => e.id === quem && e.tipo === 'n'); if (!e) continue; const p = m.predioEm(e.x, e.y); if (p && p !== dentro) continue; [x, y] = w.pos(e, t); const n = VE.NPCS[e.kind]; alto = (A.VISUAIS[n.visual].tam || 1) * 56 + 27 + (n.acoes.includes('missoes') && w.missoesDe(n.nome)[0] ? 28 : 0); }
       const tam = this.h < 520 ? 14 : 16, lin = tam * 1.2, z = this.T / U; c.save(); c.font = `700 ${tam}px RC,Arial`; if (f.larg !== this.w) { f.larg = this.w; f.linhas = this.quebra(c, f.txt, Math.min(230, this.w * .42)); f.l = Math.max(...f.linhas.map(q => c.measureText(q).width)) + 18; }
       const alt = f.linhas.length * lin + 12, px = this.ox + (x + .5) * this.T, pe = this.oy + (y + .88) * this.T; if (px < -20 || px > this.w + 20 || pe < 0 || pe > this.h + 60) { c.restore(); continue; } let topo = pe - alto * z - 8 - alt, baixo = false; if (topo < 4) { topo = pe + 14; baixo = true; } const X = Math.max(4, Math.min(this.w - f.l - 4, px - f.l / 2)), bico = Math.max(X + 14, Math.min(X + f.l - 14, px));
       f.caixa = [X, topo, f.l, alt]; c.globalAlpha = Math.min(1, k * 8, (f.dura - k) * 3); c.fillStyle = quem === 'eu' ? '#fff8e4' : '#e6f3ff'; c.strokeStyle = A.LINHA; c.lineWidth = 2.5; c.lineJoin = 'round'; c.beginPath(); c.roundRect(X, topo, f.l, alt, 9); c.fill(); c.stroke();
@@ -2294,7 +2353,7 @@ class Interface {
     k.chatB.textContent = r.ligado ? `CHAT · ${r.gente.length} online` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.usuario ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
     if (tudo) { k.chatL.replaceChildren(); for (const f of r.falas) this.chatChegou(f, 1); }
   }
-  chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === eu.usuario) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
+  chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === eu.usuario) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; if (!velha && this.w && VE.presenca.outros.has(de)) this.app.tela.falar('j:' + de, String(txt).slice(0, 120)); const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
   // contagem de quem ficou parado (0 = some) e aviso solto para a tela de título
   contagem(s) { let q = document.getElementById('afk'); if (!s) { if (q) q.remove(); return; } if (!q) document.body.append(q = h('div', { id: 'afk', role: 'alert' })); q.textContent = `Você está aí? O jogo sai em ${s} s. Toque ou aperte uma tecla para ficar.`; }
   nota(txt) { const v = document.getElementById('nota'); if (v) v.remove(); const q = h('div', { id: 'nota', role: 'status' }, txt); document.body.append(q); setTimeout(() => addEventListener('pointerdown', () => q.remove(), { once: true, capture: true }), 600); }
@@ -2523,12 +2582,12 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '8 (28/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '10 (28/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
   iniciar() {
-    VE.nuvem.preparar(this); this.save = VE.save.carregar(); this.tela = new VE.Tela(document.getElementById('tela')); this.ui = new VE.Interface(this); this.entrada = new Entrada(this); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('toque'); VE.som.opcoes({ som: this.save.opcoes.som !== false, musica: this.save.opcoes.musica !== false });
+    VE.nuvem.preparar(this); VE.presenca.iniciar(this); this.save = VE.save.carregar(); this.tela = new VE.Tela(document.getElementById('tela')); this.ui = new VE.Interface(this); this.entrada = new Entrada(this); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('toque'); VE.som.opcoes({ som: this.save.opcoes.som !== false, musica: this.save.opcoes.musica !== false });
     document.getElementById('assim').onclick = () => document.body.classList.add('assim'); addEventListener('visibilitychange', () => { if (document.hidden) { this.salvar(); VE.som.pausar(true); } else VE.som.pausar(false); }); addEventListener('pagehide', () => this.salvar()); addEventListener('storage', e => { if (e.key === CH_ABA && this.mundo && !minhaAba()) this.outraAba(); }); this.tela.medir(); this.ui.titulo(); VE.nuvem.iniciar(); setInterval(() => { this.escondido(); this.parado(); this.vigiar(); }, 1000); for (const q of ['pointerdown', 'keydown', 'wheel']) addEventListener(q, () => this.agiu(), { capture: true, passive: true }); addEventListener('pointermove', e => { if (e.buttons) this.agiu(); }, { capture: true, passive: true }); this.antes = performance.now(); requestAnimationFrame(t => this.laco(t));
   },
   novoMundo() { const w = this.mundo = new VE.Mundo({ conta: this.save.conta, semente: (Date.now() ^ Math.random() * 1e9) >>> 0, hora: this.save.hora, chao: this.save.chao, limpoEm: this.save.limpoEm, relogio: this.relogio }); minhaAba(1); w.aoMorrer = j => { VE.save.anotaMorte(j.pid, j.mortes); this.salvar(); VE.nuvem.morreu(j.pid, j.mortes); }; VE.paredeAtual = this.save.conta.parede; return w; },
@@ -2575,8 +2634,8 @@ const app = VE.app = {
   },
   seta(t) { const o = this.objetivo, w = this.mundo; if (!o || o.x == null || w.jog.fase !== 'vivo') return; const T = this.tela, c = T.c, [jx, jy] = w.pos(w.jog, t), dx = o.x - jx, dy = o.y - jy, d = Math.hypot(dx, dy); if (d < 3.2) return; const X = T.ox + (jx + .5) * T.T, Y = T.oy + (jy + .4) * T.T, a = Math.atan2(dy, dx), r = T.T * 1.45 + Math.sin(performance.now() / 180) * 4; c.save(); c.setTransform(T.dpr, 0, 0, T.dpr, 0, 0); c.translate(X + Math.cos(a) * r, Y + Math.sin(a) * r); c.rotate(a); c.beginPath(); c.moveTo(13, 0); c.lineTo(-7, -10); c.lineTo(-2, 0); c.lineTo(-7, 10); c.closePath(); c.fillStyle = '#ffd24a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#141a33'; c.lineJoin = 'round'; c.stroke(); c.restore(); },
   // aba escondida: o navegador não desenha, mas o mundo continua pelo relógio
-  escondido() { if (!document.hidden || !this.mundo) return; const t = performance.now(), n = Math.floor(Math.min(60, (t - this.antes) / 1000) / PASSO); this.antes = t; for (let i = 0; i < n && this.mundo; i++) { this.mundo.passo(PASSO); this.eventos(); } if (this.mundo) this.salvar(); },
-  avancar(dt) { const w = this.mundo; this.acumulo += dt; let n = 0; while (this.acumulo >= PASSO && n++ < 6) { w.passo(PASSO); this.acumulo -= PASSO; this.eventos(); if (!this.mundo) { this.acumulo = 0; break; } } if (n >= 6) this.acumulo = 0; },
+  escondido() { if (!document.hidden || !this.mundo) return; const t = performance.now(), n = Math.floor(Math.min(60, (t - this.antes) / 1000) / PASSO); this.antes = t; for (let i = 0; i < n && this.mundo; i++) { this.mundo.passo(PASSO); VE.presenca.passo(); this.eventos(); } if (this.mundo) this.salvar(); },
+  avancar(dt) { const w = this.mundo; this.acumulo += dt; let n = 0; while (this.acumulo >= PASSO && n++ < 6) { w.passo(PASSO); VE.presenca.passo(); this.acumulo -= PASSO; this.eventos(); if (!this.mundo) { this.acumulo = 0; break; } } if (n >= 6) this.acumulo = 0; },
   // nada para o mundo: nem menu, nem loja, nem conversa
   laco(agora) {
     requestAnimationFrame(t => this.laco(t)); const dt = Math.min(.1, Math.max(0, (agora - this.antes) / 1000)); this.antes = agora; const w = this.mundo; if (!w) return;
