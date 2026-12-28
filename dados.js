@@ -78,7 +78,7 @@ window.VIDA_EXTRA = {
       opcoes: ["MATAR", "POUPAR"], venceu: "",      // vazio = votação aberta
       instagram: "https://www.instagram.com/reel/Dhga5NRg3Pt/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7724462868426427656",
-      youtube: ""
+      youtube: "https://www.youtube.com/shorts/ZW22v7GsxSc"
     }
   ],
 
