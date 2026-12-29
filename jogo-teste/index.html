@@ -206,6 +206,49 @@ body:not(.toque) #camada .doca .painel{left:auto;right:8px;top:172px;width:360px
 #auto-opcoes label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
 #auto-opcoes select{font:inherit;color:#14203a;background:white;border-radius:6px;padding:4px}
 #auto-opcoes input{width:21px;height:21px;margin:0;accent-color:#146049}
+
+/* v23 */
+#titulo .bots .forte{order:-1;flex-basis:100%}
+#titulo .bots button:not(.forte),.acesso button,#esqueci{
+ background:none;border:none;box-shadow:none;color:#ffd76a;text-decoration:underline;
+ font-size:15px;min-height:32px;padding:3px 6px;cursor:pointer}
+.acesso .on{display:none}
+#escolha .painel{width:min(470px,100%)}
+#escolha .corpo,.aventureiros,#menuJogo nav{display:flex;flex-direction:column;gap:5px}
+.aventureiros{overflow:auto;min-height:0}
+.aventureiro,.perfil{display:flex;align-items:center;gap:12px;text-align:left;padding:2px 10px}
+.aventureiro canvas,.perfil canvas{width:56px;height:59px}
+.aventureiro small,.perfil small{display:block;color:#c2d5ff;font:15px RC}
+.aventureiro[aria-pressed=true]{border-color:var(--laranja);background:var(--marinho)}
+.aventureiro.gm,.poder b{color:#ffd76a}
+#menuJogo .painel{height:min(100%,550px)}
+#menuJogo .corpo{display:grid;grid-template-columns:27% minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:14px;overflow:hidden;flex:1}
+#menuJogo section,#menuJogo nav{overflow:auto;touch-action:pan-y;padding:2px}
+#menuJogo nav button,.acoesMenu button{min-height:36px;padding:6px;font-size:16px}
+#menuJogo nav button{flex:1;max-height:54px}
+.acoesMenu{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:9px}
+.medidor{display:grid;grid-template-columns:1fr auto;font:15px RC;margin-top:2px}
+.medidor progress{grid-column:1/-1;width:100%;height:12px}
+.poder{display:grid;grid-template-columns:42px 1fr auto;align-items:center;background:var(--marinho);padding:4px 8px;gap:0 7px;margin:4px 0;border-radius:9px;font-size:15px}
+.poder canvas{grid-row:span 2;width:40px}
+.poder p{grid-column:2/-1;font:14px/1.1 RC;color:#c2d5ff}
+@media(max-height:450px){
+ #menuJogo .painel,#escolha .painel{max-height:calc(100dvh - 20px)}
+ #menuJogo .painel{height:calc(100dvh - 20px)}
+ #escolha .aventureiro canvas{width:51px;height:54px}
+ #escolha .corpo{padding:6px 10px}
+}
+
+.inventario .vaga.pega{touch-action:pan-y}.inventario .vaga canvas{touch-action:none;pointer-events:auto}
+.dupla .grade.inventario{grid-template-columns:1fr}
+.inventario .vaga:not(:has(canvas)){display:none}
+.inventario .vaga{aspect-ratio:auto;grid-template-columns:44px 1fr;text-align:left;min-height:48px;padding:3px;gap:5px}
+.inventario .vaga canvas{width:38px;height:38px}
+.inventario .vaga b{right:auto;left:26px}
+.resumoItem{font:13px/1.13 RC;color:#c2d5ff;justify-self:start}
+.resumoItem strong{display:block;font:600 15px Fredoka;color:#fff0ce}
+#modo-bolsa{font:14px RC}
+.doca .painel:has(#modo-bolsa)>header{gap:6px;font-size:13px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -3021,17 +3064,17 @@ class Interface {
   get trava() { return ['titulo', 'criar', 'morte'].includes(this.aberto); }
   get w() { return this.app.mundo; }
   cmd(c) { this.app.comando(c); }
-  limpar() { this.soltaArraste(); this.app.tela.desvio = 0; this.cam.replaceChildren(); this.aberto = null; this.refaz = null; }
-  abrir(nome, el, refaz) { this.soltaArraste(); this.app.tela.desvio = 0; this.app.sel = null; this.cam.replaceChildren(el); this.aberto = nome; this.refaz = refaz || null; const d = this.w && !this.trava; if (d && el.classList.contains('fundo')) { if (['loja', 'forja', 'bau', 'saque'].includes(nome)) el.classList.add('meio'); else this.encosta(); } const f = this.cam.querySelector('[data-foco]'); if (f && !document.body.classList.contains('toque') && (!d || nome === 'conversa')) f.focus(); } // no mundo o foco fica no jogo: Espaço não pode comprar nada
+  limpar(manter=false) { if(!manter) this.bolsaFixa=false; this.soltaArraste(); this.app.tela.desvio = 0; this.cam.replaceChildren(); this.aberto = null; this.refaz = null; if(this.bolsaFixa && this.app.jogando()) this.bolsa(); }
+  abrir(nome, el, refaz) { this.soltaArraste(); this.app.tela.desvio = 0; this.app.sel = null; this.cam.replaceChildren(el); this.aberto = nome; this.refaz = refaz || null; const d = this.w && !this.trava; if (d && el.classList.contains('fundo')) { if (['loja', 'forja', 'bau', 'saque'].includes(nome)) el.classList.add('meio'); else if(nome!=='menu') this.encosta(); } const f = this.cam.querySelector('[data-foco]'); if (f && !document.body.classList.contains('toque') && (!d || nome === 'conversa')) f.focus(); } // no mundo o foco fica no jogo: Espaço não pode comprar nada
   // apanhando com um painel aberto: aviso grande, com botão para fechar
   alerta() {
-    if (!this.w || this.trava || !(this.aberto || (this.k && this.k.mapa) || (this.k && !this.k.ficha.hidden))) return; let q = document.getElementById('alerta'); if (!q) { q = h('div', { id: 'alerta', role: 'alert' }, h('span', {}), but('Fechar', () => { this.fechar(); if (this.k.mapa) this.mapaGrande(false); this.ficha(false); q.remove(); }, 'perigo')); document.body.append(q); }
+    if (this.aberto==='bolsa' || !this.w || this.trava || !(this.aberto || (this.k && this.k.mapa) || (this.k && !this.k.ficha.hidden))) return; let q = document.getElementById('alerta'); if (!q) { q = h('div', { id: 'alerta', role: 'alert' }, h('span', {}), but('Fechar', () => { this.fechar(); if (this.k.mapa) this.mapaGrande(false); this.ficha(false); q.remove(); }, 'perigo')); document.body.append(q); }
     q.firstChild.textContent = `Estão atacando você! Vida: ${Math.max(0, Math.ceil(this.w.jog.vida))}/${this.w.vidaMax()}`; clearTimeout(this.ta); this.ta = setTimeout(() => q.remove(), 3000);
   }
   // afastou do morador: a loja, a forja, o baú ou a conversa dele fecha
   longe() { if (this.aberto === 'saque') { if (!this.w.sacoDe(this.saqId)) return this.fechar(); if (!this.arr && !this.dedo && this.assS !== this.assSaque()) this.rolagem(() => this.saque(this.saqId)); return; } const k = { forja: 'tonho', bau: 'zuleide', loja: this.quem, conversa: this.quem }[this.aberto]; if (!k) return; const w = this.w, e = w.L.ents.find(e => e.kind === k); if (!e || w.dist(e, w.jog.x, w.jog.y) > 4) this.fechar(); }
-  fechar() { const q = document.getElementById('termos'); if (q) return q.remove(); if (['titulo', 'criar'].includes(this.aberto)) return; this.limpar(); }
-  painel(titulo, sub, corpo, { extra, id, semFechar } = {}) { return h('div', { cls: 'fundo', id }, h('div', { cls: 'painel', role: 'dialog', 'aria-label': titulo }, h('header', {}, h('h2', {}, titulo, sub && h('small', {}, sub)), extra, !semFechar && but('✕', () => this.fechar(), 'fechar', { 'aria-label': 'Fechar' })), h('div', { cls: 'corpo' }, corpo))); }
+  fechar() { const q = document.getElementById('termos'); if (q) return q.remove(); if (['titulo', 'criar'].includes(this.aberto)) return; this.limpar(true); }
+  painel(titulo, sub, corpo, { extra, id, semFechar } = {}) { return h('div', { cls: 'fundo', id }, h('div', { cls: 'painel', role: 'dialog', 'aria-label': titulo.textContent || titulo }, h('header', {}, h('h2', {}, titulo, sub && h('small', {}, sub)), extra, !semFechar && but('✕', () => this.fechar(), 'fechar', { 'aria-label': 'Fechar' })), h('div', { cls: 'corpo' }, corpo))); }
   rolagem(fn) { const l = ['.corpo', '.itens'], y = l.map(q => { const c = this.cam.querySelector(q); return c ? c.scrollTop : 0; }); fn(); l.forEach((q, i) => { const c = this.cam.querySelector(q); if (c) c.scrollTop = y[i]; }); }
 
   // instalar no celular ou no computador (PWA)
@@ -3053,7 +3096,7 @@ class Interface {
   conta(modo) {
     const n = VE.nuvem, v = () => this.volta(); if (n.dentro) return this.contaDentro(); const venc = n.sess; modo = modo || (venc ? 'entrar' : 'criar'); const novo = modo === 'criar', u = this.campo('usuario', 'Usuário', 'text', 'username', 14), s = this.campo('senha', 'Senha', 'password', novo ? 'new-password' : 'current-password', 128), s2 = novo && this.campo('senha2', 'Repita a senha', 'password', 'new-password', 128), em = novo && n.email && this.campo('email', 'Email (para recuperar a conta)', 'email', 'email', 254); if (venc) u.value = venc.usuario;
     if (this.w) return this.confirma('Voltar à tela inicial?', 'Para entrar na conta, o jogo salva e volta à tela inicial.', 'Salvar e ir', () => { this.app.sair(); this.conta(modo); }, () => this.menu());
-    this.abrir('entrar', this.painel(novo ? 'Criar conta' : 'Entrar', 'Para jogar, salvar na nuvem e encontrar outros jogadores', [novo && !venc && n.temProgresso(this.app.save) && this.app.save.jogador ? h('p', { id: 'vai-junto', cls: 'nota' }, `${this.app.save.jogador.nome}, nível ${this.app.save.jogador.nivel}, vai junto para a conta nova.`) : null, h('div', { cls: 'abas' }, but('CRIAR CONTA', () => this.conta('criar'), novo ? 'on' : '', { id: 'aba-criar' }), but('ENTRAR', () => this.conta('entrar'), novo ? '' : 'on', { id: 'aba-entrar' })), this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, !novo ? [but('Esqueci a senha', () => this.recupera(), '', { id: 'esqueci' })] : []), novo ? h('p', { cls: 'nota' }, 'O usuário aparece no chat: não use o seu nome completo. Não use a senha de outro lugar. ' + (n.email ? 'Vamos mandar um link para confirmar o email. Ele não aparece para ninguém. ' : '') + 'Ao criar a conta, você concorda com os ', this.elo('termos de uso', 'termos'), ' e com a ', this.elo('política de privacidade', 'privacidade'), '.') : null, this.suporte()])); this.fecharCom(v);
+    this.abrir('entrar', this.painel(h('span',{id:novo?'aba-criar':'aba-entrar'},novo?'Criar conta':'Entrar'), 'Para jogar, salvar na nuvem e encontrar outros jogadores', [novo && !venc && n.temProgresso(this.app.save) && this.app.save.jogador ? h('p', { id: 'vai-junto', cls: 'nota' }, `${this.app.save.jogador.nome}, nível ${this.app.save.jogador.nivel}, vai junto para a conta nova.`) : null, h('div', { cls: 'abas acesso' }, !novo && but('Criar conta', () => this.conta('criar'), novo ? 'on' : '', { id: 'aba-criar' }), novo && but('Entrar', () => this.conta('entrar'), novo ? '' : 'on', { id: 'aba-entrar' })), this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, !novo ? [but('Esqueci a senha', () => this.recupera(), 'elo', { id: 'esqueci' })] : []), novo ? h('p', { cls: 'nota' }, 'O usuário aparece no chat: não use o seu nome completo. Não use a senha de outro lugar. ' + (n.email ? 'Vamos mandar um link para confirmar o email. Ele não aparece para ninguém. ' : '') + 'Ao criar a conta, você concorda com os ', this.elo('termos de uso', 'termos'), ' e com a ', this.elo('política de privacidade', 'privacidade'), '.') : null, this.suporte()])); this.fecharCom(v);
   }
   contaDentro() {
     const n = VE.nuvem, v = () => this.volta(), er = h('p', { cls: 'erro' }); const faz = async (b, fn) => { b.disabled = true; er.textContent = ''; try { await fn(); } catch (e) { er.textContent = e.message; } b.disabled = false; };
@@ -3106,12 +3149,36 @@ class Interface {
       const {lista}=await n.pede('GET','/api/personagens');
       if (this.app.mundo) return;
       const trocar=d=>n.trocar(d).catch(e=>this.recado(e.message));
-      const botoes=lista.map(p=>but((p.nome||'Primeiro personagem')+
-        (p.voc?' · '+VE.VOCACOES[p.voc].nome:''),()=>trocar({id:p.id}),p.id===n.chave?'verde':''));
-      if (lista.filter(p=>p.id!=='gm').length<4 && lista[0].nome)
-        botoes.push(but('Criar personagem',()=>this.criar(true),'forte'));
+      let ativo=lista.find(p=>p.id===n.chave)||lista[0];
+      const desenhos=[];
+      const linhas=lista.map(p=>{
+        const rei=p.id==='gm';
+        let j;
+        try {
+          j=p.id===n.chave ? this.app.save.jogador : JSON.parse(localStorage.getItem('vidaextra_jogo:'+p.id))?.jogador;
+        } catch {}
+        if(j?.nome!==p.nome || rei) j=null;
+        // sem a cópia deste aparelho (ou para os outros), vale o que está na nuvem
+        if(!rei && p.id!==n.chave && p.nivel) j={nivel:p.nivel,visual:p.visual||undefined,equip:p.equip||undefined};
+        const voc=rei?'luz':p.voc||j?.voc;
+        const boneco=voc && this.boneco({...j,nome:p.nome,voc,rei},'personagens');
+        if(boneco) desenhos.push(boneco);
+        return but([boneco?.cv,h('span',{},p.nome||'Primeiro personagem',
+          h('small',{},rei?'Game Master':voc?VE.VOCACOES[voc].nome+(j?.nivel?' • Nível '+j.nivel:''):'Escolha sua vocação'))],
+          ()=>{ativo=p;marca();},rei?'aventureiro gm':'aventureiro');
+      });
+      const marca=()=>linhas.forEach((b,i)=>b.setAttribute('aria-pressed',lista[i]===ativo));
+      marca();
+      const jogar=()=>{
+        if(ativo.id!==n.chave || n.inativo) return trocar({id:ativo.id});
+        if(n.gm) return this.moderar();
+        this.app.save.jogador ? this.app.continuar() : this.criar();
+      };
       this.abrir('personagens',this.painel('Personagens','VIP, casa e limites diários são da conta.',[
-        h('div',{cls:'bots c'},botoes,but('Voltar',()=>this.titulo()))],{semFechar:1}));
+        h('div',{cls:'aventureiros'},linhas),but('Jogar',jogar,'forte'),
+        lista.filter(p=>p.id!=='gm').length<4 && lista[0].nome && but('Criar personagem',()=>this.criar(true),'elo')
+      ],{id:'escolha',extra:but('Início',()=>this.titulo(),'elo'),semFechar:1}));
+      desenhos.forEach(b=>b.pinta());
     } catch(e) { this.recado(e.message); }
   }
   moderar() {
@@ -3126,14 +3193,15 @@ class Interface {
     this.recado('Use /ajuda no chat.');
   }
   titulo() {
+    this.bolsaFixa=false;
     const s = this.app.save, j = s.jogador, n = VE.nuvem, porta = n.porta(), tr = n.sess && n.sess.treino, mt = tr ? Math.max(0, Math.floor((this.app.relogio() - tr.inicio) / 6e4)) : 0; const el = h('div', { id: 'titulo' }, h('img', { cls: 'vila', src: this.app.recurso('vila'), alt: '' }), h('div', { cls: 'conteudo' }, h('h1', {}, 'VIDA', h('br'), h('span', {}, 'EXTRA')), h('div', { cls: 'sub' }, 'O JOGO'), h('p', {}, 'Tem barulho de corrente no esgoto de Vau do Sino. Desça, cace e volte. Cair custa caro.'),
-      tr ? h('p', { id: 'sit', cls: 'ok' }, h('strong', {}, `${j ? j.nome : 'O seu caçador'} está treinando `), mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `e já completou ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.` : `há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min. Conta até ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.`) : n.sess ? h('p', { id: 'sit', cls: n.estado }, h('strong', {}, (n.gm?'GM SkuzZ':n.sess.nome || n.sess.usuario) + ': '), this.sitNuvem()) : porta && h('p', { id: 'sit' }, porta === 'espera' ? 'Procurando o servidor…' : j ? `${j.nome}, nível ${j.nivel}, está neste aparelho. Crie a sua conta e ${j.nome} vai junto, com tudo o que tem.` : `Para jogar, crie uma conta grátis: ${n.email ? 'usuário, senha e email' : 'só usuário e senha'}.`), h('div', { cls: 'bots' }, porta === 'espera' ? but('Conectando…', () => { }, 'forte', { disabled: true, id: 'conectando' }) : porta ? [!n.sess && but('Criar conta', () => this.conta('criar'), 'forte', { id: 'b-criar', 'data-foco': 1 }), but(n.sess ? 'Entrar de novo' : 'Já tenho conta', () => this.conta('entrar'), n.sess ? 'forte' : 'verde', { id: 'b-conta' })] : n.buscando ? but(n.ocupado ? 'Falando com o servidor…' : 'Buscando seu progresso…', () => { }, 'forte', { disabled: true }) : tr ? but('Voltar do treino', () => n.voltarTreino(), 'forte', { id: 'voltar-treino', 'data-foco': 1 }) : n.gm ? but('GM SkuzZ',()=>this.moderar(),'forte') : j ? but(`Continuar: ${j.nome}, nível ${j.nivel}`, () => this.app.continuar(), 'forte', { id: 'continuar', 'data-foco': 1 }) : but('Jogar', () => this.criar(), 'forte', { id: 'jogar', 'data-foco': 1 }), n.dentro && !tr && !n.buscando && but('Personagens',()=>this.personagens()), !n.sess && j && !tr && !porta && !n.buscando && but('Novo caçador', () => this.confirma('Começar outro caçador?', `${j.nome} vai embora de Vau com tudo o que carrega. O baú do depósito fica.`, 'Começar outro', () => this.criar(), () => this.titulo())), n.ativa && !porta && but(n.dentro ? 'Minha conta' : n.sess ? 'Entrar de novo' : 'Entrar ou criar conta', () => this.conta(), n.dentro ? '' : 'verde', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), 'verde', { id: 'instalar' })), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'))));
+      tr ? h('p', { id: 'sit', cls: 'ok' }, h('strong', {}, `${j ? j.nome : 'O seu caçador'} está treinando `), mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `e já completou ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.` : `há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min. Conta até ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.`) : n.sess ? h('p', { id: 'sit', cls: n.estado }, h('strong', {}, (n.gm?'GM SkuzZ':n.sess.nome || n.sess.usuario) + ': '), this.sitNuvem()) : porta && h('p', { id: 'sit' }, porta === 'espera' ? 'Procurando o servidor…' : j ? `${j.nome}, nível ${j.nivel}, está neste aparelho. Crie a sua conta e ${j.nome} vai junto, com tudo o que tem.` : `Para jogar, crie uma conta grátis: ${n.email ? 'usuário, senha e email' : 'só usuário e senha'}.`), h('div', { cls: 'bots' }, porta === 'espera' ? but('Conectando…', () => { }, 'forte', { disabled: true, id: 'conectando' }) : porta ? [!n.sess && but('Criar conta', () => this.conta('criar'), 'elo', { id: 'b-criar' }), but(n.sess ? 'Entrar de novo' : 'Entrar', () => this.conta('entrar'), 'forte', { id: 'b-conta', 'data-foco': 1 })] : n.buscando ? but(n.ocupado ? 'Falando com o servidor…' : 'Buscando seu progresso…', () => { }, 'forte', { disabled: true }) : tr ? but('Voltar do treino', () => n.voltarTreino(), 'forte', { id: 'voltar-treino', 'data-foco': 1 }) : n.gm ? but('GM SkuzZ',()=>this.moderar(),'forte') : j ? but(`Continuar: ${j.nome}, nível ${j.nivel}`, () => this.app.continuar(), 'forte', { id: 'continuar', 'data-foco': 1 }) : but('Jogar', () => this.criar(), 'forte', { id: 'jogar', 'data-foco': 1 }), n.dentro && !tr && !n.buscando && but('Personagens',()=>this.personagens()), !n.sess && j && !tr && !porta && !n.buscando && but('Novo caçador', () => this.confirma('Começar outro caçador?', `${j.nome} vai embora de Vau com tudo o que carrega. O baú do depósito fica.`, 'Começar outro', () => this.criar(), () => this.titulo())), n.ativa && !porta && but(n.dentro ? 'Minha conta' : n.sess ? 'Entrar de novo' : 'Entrar ou criar conta', () => this.conta(), n.dentro ? '' : 'verde', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), 'verde', { id: 'instalar' })), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'))));
     this.abrir('titulo', el);
   }
   confirma(t, txt, ok, sim, nao) { this.abrir('confirma', h('div', { cls: 'fundo' }, h('div', { cls: 'painel', style: 'width:min(440px,100%)' }, h('header', {}, h('h2', {}, t)), h('div', { cls: 'corpo' }, h('p', { style: 'margin-bottom:12px;font-size:17px' }, txt), h('div', { cls: 'bots c' }, but('Cancelar', () => nao ? nao() : this.fechar()), but(ok, sim, 'perigo', { id: 'confirmar' })))))); }
   // boneco que anda e gira, com as escolhas de aparência. e = { voc, visual, equip }
   boneco(e, tela_) { const cv = h('canvas', { width: 300, height: 316, title: 'Toque para girar' }); let g = 0; cv.addEventListener('click', () => { g = (g + 1) % 4; });
-    const pinta = () => { if (!cv.isConnected && this.aberto === tela_) return; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 300, 316); c.translate(150, 268); c.scale(4, 4); c.lineJoin = 'round'; const t = performance.now() / 1000, q = t % 5; A.pessoa(c, { ...A.doJogador({ nome:e.nome, voc: e.voc, visual: e.visual, equip: e.equip || { arma: { id: VE.VOCACOES[e.voc].arma } } }), dir: 'brcl'[g], anda: q > 3.2, passo: t * 9, golpe: q > 1 && q < 1.5 ? (q - 1) / .5 : -1 }, t); if (this.aberto === tela_) requestAnimationFrame(pinta); }; return { cv, pinta }; }
+    const pinta = () => { if (!cv.isConnected && this.aberto === tela_) return; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 300, 316); c.translate(150, 268); c.scale(4, 4); c.lineJoin = 'round'; const t = performance.now() / 1000, q = t % 5; A.pessoa(c, { ...A.doJogador({ rei:e.rei, nome:e.nome, voc: e.voc, visual: e.visual, equip: e.equip || { arma: { id: VE.VOCACOES[e.voc].arma } } }), dir: 'brcl'[g], anda: q > 3.2, passo: t * 9, golpe: q > 1 && q < 1.5 ? (q - 1) / .5 : -1 }, t); if (this.aberto === tela_) requestAnimationFrame(pinta); }; return { cv, pinta }; }
   opcoesVisual(e) {
     const cor = { pele: A.PELES, cabelo: A.CABELOS, cor: A.CORES, cor2: A.CORES }, nomes = { pele: 'Pele', corte: 'Cabelo', cabelo: 'Cor do cabelo', roupa: 'Roupa', cor: 'Cor da roupa', cor2: 'Detalhes', capacete: 'Capacete' }, linhas = [];
     const opcoes = {...VE.VISUAL}; delete opcoes.capacete; if (!this.w?.vipAtivo?.()) opcoes.roupa = opcoes.roupa.slice(0,6);
@@ -3181,7 +3249,7 @@ class Interface {
     k.extraC = tela(30, 30, () => { }); k.extraT = h('span'); k.pratas = h('span', { id: 'pratas' }); k.extra = h('div', { id: 'extra' }, k.extraC, k.extraT, k.pratas); k.missao = h('div', { id: 'missao' }); k.ficha = h('div', { id: 'ficha', hidden: true }); k.faixa = h('div', { id: 'faixa', role: 'status', hidden: true }); k.mapa = null;
     k.mini = h('canvas', { width: 208, height: 156 }); k.lugar = h('div', { id: 'lugar' });
     const ib = tela(28, 28, c => { c.translate(14, 25); c.scale(1.15, 1.15); A.cx(c, -10, -15, 20, 14, 4, '#a5713f', 2); A.cx(c, -11, -18, 22, 8, 3, '#c99559', 2); A.cx(c, -2.5, -12, 5, 5, 1, '#f2b81c', 1.4); }); const mn = h('button', { type: 'button', cls: 'icone', id: 'b-menu', 'aria-label': 'Menu e pausa', on: { click: () => this.menu() } }); mn.innerHTML = SVG.menu; mn.append(h('span', { cls: 'tecla' }, 'Esc'));
-    const canto = h('div', { id: 'canto' }, h('button', { type: 'button', cls: 'icone', id: 'b-bolsa', 'aria-label': 'Bolsa', on: { click: () => this.bolsa() } }, ib, h('span', { cls: 'tecla' }, 'B')), mn, h('div', { id: 'mbots' }, h('button', { type: 'button', id: 'm-abrir', title: 'Mapa grande (M)', 'aria-label': 'Abrir o mapa grande', on: { click: () => this.mapaGrande() } }, '⤢'), h('button', { type: 'button', id: 'm-mais', 'aria-label': 'Aproximar o mapinha', on: { click: () => this.zMini(1) } }, '+'), h('button', { type: 'button', id: 'm-menos', 'aria-label': 'Afastar o mapinha', on: { click: () => this.zMini(-1) } }, '−')), h('div', { style: 'position:relative' }, h('button', { type: 'button', id: 'mini', 'aria-label': 'Mapinha: toque para ir até o ponto', on: { click: e => { const r = k.mini.getBoundingClientRect(), z = this.zMini(), j = this.w.jog; if (e.detail === 0) return this.mapaGrande(); this.irMapa(j.mapa, Math.floor(j.x + .5 + ((e.clientX - r.left) / r.width * 208 - 104) / z), Math.floor(j.y + .5 + ((e.clientY - r.top) / r.height * 156 - 78) / z)); } } }, k.mini), k.lugar));
+    const canto = h('div', { id: 'canto' }, h('button', { type: 'button', cls: 'icone', id: 'b-bolsa', 'aria-label': 'Bolsa', on: { click: () => this.alternaBolsa() } }, ib, h('span', { cls: 'tecla' }, 'B')), mn, h('div', { id: 'mbots' }, h('button', { type: 'button', id: 'm-abrir', title: 'Mapa grande (M)', 'aria-label': 'Abrir o mapa grande', on: { click: () => this.mapaGrande() } }, '⤢'), h('button', { type: 'button', id: 'm-mais', 'aria-label': 'Aproximar o mapinha', on: { click: () => this.zMini(1) } }, '+'), h('button', { type: 'button', id: 'm-menos', 'aria-label': 'Afastar o mapinha', on: { click: () => this.zMini(-1) } }, '−')), h('div', { style: 'position:relative' }, h('button', { type: 'button', id: 'mini', 'aria-label': 'Mapinha: toque para ir até o ponto', on: { click: e => { const r = k.mini.getBoundingClientRect(), z = this.zMini(), j = this.w.jog; if (e.detail === 0) return this.mapaGrande(); this.irMapa(j.mapa, Math.floor(j.x + .5 + ((e.clientX - r.left) / r.width * 208 - 104) / z), Math.floor(j.y + .5 + ((e.clientY - r.top) / r.height * 156 - 78) / z)); } } }, k.mini), k.lugar));
     const ap = (id, cls, fn, ...f) => h('button', { type: 'button', id, cls, on: { pointerdown: e => { e.preventDefault(); VE.som.iniciar(); fn(); }, contextmenu: e => e.preventDefault() } }, ...f);
     k.barra = Array.from({ length: 8 }, (_, i) => { const q = { b: h('button', { type: 'button', cls: 'atalho', id: 'a' + (i + 1), 'data-slot': i }) }; let mouse = false; let tm = null, longo = false; const solta = () => { clearTimeout(tm); tm = null; };
       q.b.addEventListener('contextmenu', e => { e.preventDefault(); solta(); if (!this.app.jogando()) return; if (mouse) this.usarAtalho(i); else if (!(this.arr && this.arr.vai)) this.atalho(i); });
@@ -3237,7 +3305,16 @@ class Interface {
     if (j.voc === 'mata') { const n = w.flechas(); this.poe('fl', n, () => { k.flechas.lastChild.textContent = n; k.flechas.classList.toggle('ruim', n <= 25); }); }
     const u = w.aoAlcance(); this.app.perto = u; const rot = u ? (u.tipo === 'n' ? 'FALAR|' + VE.NPCS[u.kind].nome : (u.rotulo || 'USAR') + '|' + (u.nome || '')) : ''; this.poe('u', rot, s => { k.usar.hidden = !s; if (s) { const [a, b] = s.split('|'); k.usar.replaceChildren(a, h('small', {}, b)); } });
     const ch = w.L.ents.find(e => e.d && (e.d.chefe || e.d.firme) && e.caca); this.poe('chN', ch ? ch.d.nome : '', s => { k.chN.textContent = s; }); this.poe('ch', ch ? Math.ceil(ch.vida) : -1, n => { k.chefe.hidden = n < 0; k.usar.classList.toggle('sobe', n >= 0); if (n >= 0) k.chI.style.transform = `scaleX(${n / ch.max})`; });
-    if (!this.tm || performance.now() - this.tm > 180) { this.tm = performance.now(); this.longe(); this.minimapa(); this.pintaInsp(); this.pintaJogador(); if (this.aberto === 'bolsa' && !this.arr && !this.dedo && this.assB !== this.assinatura()) { const s = this.selB, i = j.bolsa.indexOf(s); this.bolsa(typeof s === 'string' ? s : i < 0 ? null : i); } if (!k.ficha.hidden) this.pintaFicha(); if (k.mapa) this.pintaMapa(); const o = this.app.objetivo = this.app.objetivos(); this.poe('m', o ? o.titulo + '|' + o.txt : '', s => { const [a, b] = s.split('|'); k.missao.replaceChildren(a || '', h('small', {}, b || '')); }); }
+    if (!this.tm || performance.now() - this.tm > 180) { this.tm = performance.now();
+      if(this.aberto==='menu' && this.medidores?.[0].isConnected){
+        const valores=[[j.vida,vm],[j.folego,fm],[j.xp,VE.xpPara(j.nivel)]];
+        this.medidores.forEach((el,i)=>{
+          const [n,max]=valores[i], barra=el.lastChild;
+          barra.max=max; barra.value=Math.max(0,n);
+          el.querySelector('b').textContent=Math.floor(n)+' / '+max;
+        });
+      }
+      this.longe(); this.minimapa(); this.pintaInsp(); this.pintaJogador(); if (this.aberto === 'bolsa' && !this.arr && !this.dedo && this.assB !== this.assinatura()) { const s = this.selB, i = j.bolsa.indexOf(s); this.bolsa(typeof s === 'string' ? s : i < 0 ? null : i); } if (!k.ficha.hidden) this.pintaFicha(); if (k.mapa) this.pintaMapa(); const o = this.app.objetivo = this.app.objetivos(); this.poe('m', o ? o.titulo + '|' + o.txt : '', s => { const [a, b] = s.split('|'); k.missao.replaceChildren(a || '', h('small', {}, b || '')); }); }
   }
   zMini(d = 0) { const Z = [3, 4.5, 7, 10, 15], o = this.app.save.opcoes, i = Math.max(0, Math.min(4, (o.mini ?? 2) + d)); if (d) { o.mini = i; this.minimapa(); } return Z[i]; }
   irMapa(id, x, y) { if (id !== this.w.jog.mapa) return this.recado('Esse lugar fica em outro andar.'); if (this.w.gm) {
@@ -3263,7 +3340,7 @@ class Interface {
   }
   // mapa grande: o jogo continua rodando atrás. Arrastar, roda do mouse ou dois dedos.
   mapaGrande(abre = !this.k.mapa) {
-    const k = this.k; if (k.mapa) { k.mapa.el.remove(); k.mapa = null; } if (!abre || !this.app.jogando()) return; if (this.aberto) this.limpar(); this.ficha(false); const j = this.w.jog, M = k.mapa = { id: j.mapa, z: 14, segue: true, x: j.x + .5, y: j.y + .5 };
+    const k = this.k; if (k.mapa) { k.mapa.el.remove(); k.mapa = null; } if (!abre || !this.app.jogando()) return; if (this.aberto) this.limpar(true); this.ficha(false); const j = this.w.jog, M = k.mapa = { id: j.mapa, z: 14, segue: true, x: j.x + .5, y: j.y + .5 };
     const cv = M.cv = h('canvas'), zoom = (f, px, py) => { const r = cv.getBoundingClientRect(), a = px == null ? 0 : px - r.left - r.width / 2, b = px == null ? 0 : py - r.top - r.height / 2, z = Math.max(5, Math.min(34, M.z * f)); M.x += a / M.z - a / z; M.y += b / M.z - b / z; M.z = z; if (px != null) M.segue = false; this.pintaMapa(); };
     const ded = new Map(); let toque = null; cv.addEventListener('pointerdown', e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch { } ded.set(e.pointerId, [e.clientX, e.clientY]); toque = ded.size === 1 && !e.button ? [e.clientX, e.clientY] : null; }); const solta = e => ded.delete(e.pointerId); cv.addEventListener('pointerup', e => { solta(e); if (!toque) return; toque = null; const r = cv.getBoundingClientRect(); this.irMapa(M.id, Math.floor(M.x + (e.clientX - r.left - r.width / 2) / M.z), Math.floor(M.y + (e.clientY - r.top - r.height / 2) / M.z)); }); cv.addEventListener('pointercancel', solta); cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY); }, { passive: false });
     cv.addEventListener('pointermove', e => { const a = ded.get(e.pointerId); if (!a) return; if (toque) { if (ded.size === 1 && Math.hypot(e.clientX - toque[0], e.clientY - toque[1]) < 8) return; toque = null; } const dist = () => { const [p, q] = [...ded.values()]; return Math.hypot(p[0] - q[0], p[1] - q[1]) || 1; }; if (ded.size === 2) { const d0 = dist(); ded.set(e.pointerId, [e.clientX, e.clientY]); const [p, q] = [...ded.values()]; zoom(dist() / d0, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); return; } M.x -= (e.clientX - a[0]) / M.z; M.y -= (e.clientY - a[1]) / M.z; M.segue = false; ded.set(e.pointerId, [e.clientX, e.clientY]); this.pintaMapa(); });
@@ -3415,7 +3492,7 @@ class Interface {
     this.abrir('auto', this.painel('Auto Hunt', '2 h por dia • 6 h com VIP', h('div',{id:'auto-opcoes'},
       saldo,
       h('p',{}, rota.length > 1 ? 'Há um percurso gravado.' : 'Sem rota: ele fica em volta de onde você ligar.'),
-      campo('Seguir a rota',usar), marcar, rota.length > 0 && but('Apagar rota', () => { this.app.guardaRota([]); this.painelAuto(); }),
+      campo('Seguir a rota',usar), marcar, rota.length > 0 && but('Apagar rota', () => { this.app.guardaRota([]); this.aberto==='menu' ? this.menu('Auto Hunt') : this.painelAuto(); }),
       campo('Poção de vida (%)',vida), campo('Poção de mana (%)',mana),
       campo('Movimento',modo), campo('Raio em casas',raio),
       w.voc().hab.map((d,i) => campo(d.nome,habs[i])),
@@ -3497,7 +3574,7 @@ class Interface {
   // ---------------------------------------------------------------- arrastar (dedo ou mouse)
   // o quê: { i, it } da bolsa ou { pos } de um atalho. Só vale depois de mover 8 px; antes disso é um toque comum.
   arrastavel(el, oque, icone_) {
-    el.classList.add('pega'); el.addEventListener('dragstart', e => e.preventDefault()); el.addEventListener('pointerdown', e => { const q = typeof oque === 'function' ? oque() : oque; if (!q || e.button > 0 || this.arr || !e.isPrimary) return; const a = this.arr = { ...q, el, id: e.pointerId, x: e.clientX, y: e.clientY, icone: icone_ }; try { el.setPointerCapture(a.id); } catch { } });
+    el.classList.add('pega'); el.addEventListener('dragstart', e => e.preventDefault()); el.addEventListener('pointerdown', e => { const q = typeof oque === 'function' ? oque() : oque; if(e.pointerType==='touch' && e.target.closest('.resumoItem')) return; if (!q || e.button > 0 || this.arr || !e.isPrimary) return; const a = this.arr = { ...q, el, id: e.pointerId, x: e.clientX, y: e.clientY, icone: icone_ }; try { el.setPointerCapture(a.id); } catch { } });
     const meu = e => this.arr && this.arr.el === el && this.arr.id === e.pointerId;
     el.addEventListener('pointermove', e => {
       if (!meu(e)) return; const a = this.arr; if (!a.vai) { if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 8) return; a.vai = 1; if (a.aoIr) a.aoIr(); a.toque = e.pointerType !== 'mouse'; a.fant = h('div', { id: 'fantasma' }, a.icone()); document.body.append(a.fant); el.classList.add('indo'); document.body.classList.add('arrastando', a.saq != null ? 'de-saque' : a.it ? 'de-bolsa' : 'de-atalho'); }
@@ -3535,10 +3612,18 @@ class Interface {
     return h('p', {}, h('strong', {}, VE.LUGARES[lugar] + ': vazio'), `Na ${l.nome}, ${l.onde}: `, v.map(id => `${I[id].nome} (${I[id].preco} pratas${I[id].nivel > 1 ? ', nível ' + I[id].nivel : ''})`).join(', ') + '.');
   }
   // sel: posição na bolsa ou lugar do corpo. Redesenha sozinha quando algo muda (quadro)
+  alternaBolsa() {
+    if(this.aberto==='bolsa') this.fechaBolsa();
+    else if(this.app.jogando()) this.bolsa();
+  }
+  fechaBolsa() { this.bolsaFixa=false; this.limpar(); }
   bolsa(sel = null) {
+    this.bolsaFixa=true;
     const w = this.w, j = w.jog; if (this.aberto !== 'bolsa') { this.ficha(false); if (this.k.mapa) this.mapaGrande(false); } this.selB = typeof sel === 'string' ? sel : j.bolsa[sel] || null; this.assB = this.assinatura(); const c0 = this.aberto === 'bolsa' && this.cam.querySelector('.corpo'), y0 = c0 ? c0.scrollTop : 0, re = s => this.bolsa(s), meu = (el, fn) => { el.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType !== 'touch' && !(this.arr && this.arr.vai)) fn(); }); return el; };
     const eq = Object.entries(VE.LUGARES).map(([k, r]) => meu(this.vaga(j.equip[k], sel === k, () => re(sel === k ? null : k), r), () => { if (j.equip[k] && k !== 'arma') this.cmd({ tipo: 'tirarEquip', lugar: k }); re(null); }));
-    const vagas = Array.from({ length: VE.BOLSA_MAX }, (_, i) => { const it = j.bolsa[i], v = this.vaga(it, sel === i && it, () => re(it && sel !== i ? i : null)); if (it) { this.arrastavel(v, { i, it }, () => icone(it.id)); meu(v, () => this.acaoItem(it)); } return v; });
+    const vagas = Array.from({ length: VE.BOLSA_MAX }, (_, i) => { const it = j.bolsa[i], v = this.vaga(it, sel === i && it, () => re(it && sel !== i ? i : null)); if (it) {
+      if(!this.gradeBolsa) v.append(h('span',{cls:'resumoItem'},h('strong',{},nomeItem(it)),I[it.id].desc||this.textoItem(it)));
+      this.arrastavel(v, { i, it }, () => icone(it.id)); meu(v, () => this.acaoItem(it)); } return v; });
     const it = typeof sel === 'string' ? j.equip[sel] : j.bolsa[sel], bots = []; let det = null;
     if (typeof sel === 'string' && !it) { det = this.ondeCompra(sel); bots.push(but('Me leve até lá', () => { this.app.guia = 'Tonho'; this.fechar(); this.recado('Siga a seta dourada até a Forja.', 'ouro'); }, 'forte', { id: 'guia' })); }
     if (it) {
@@ -3552,7 +3637,11 @@ class Interface {
       }
     }
     const st = [['Ataque', Math.round(w.ataque())], ['Armadura', w.defesa()], ['Escudo', Math.round(w.bloqueio())], ['Experiência', `${j.xp}/${VE.xpPara(j.nivel)}`]];
-    this.abrir('bolsa', this.painel(`${j.nome} · nível ${j.nivel}`, null, [h('div', { cls: 'dupla' }, h('div', { cls: 'equip' }, eq[1], eq[2], eq[0], eq[3], eq[4]), h('div', { cls: 'grade' }, vagas)), det ? h('div', { cls: 'detalhe' }, det, bots) : h('p', { cls: 'dica' }, document.body.classList.contains('toque') ? 'Toque: ver. Arraste: para um atalho ou para o chão.' : 'Clique: ver. Botão direito: usar ou equipar. Arraste: para um atalho ou para o chão.'), h('div', { cls: 'num' }, st.map(([a, b]) => [h('span', {}, a), h('b', {}, b)]))], { extra: [this.pesoTxt(), h('span', { cls: 'p' }, `${j.pratas} pratas`)] }));
+    this.abrir('bolsa', this.painel('Mochila', null, [h('div', { cls: 'dupla' }, h('div', { cls: 'equip' }, eq[1], eq[2], eq[0], eq[3], eq[4]), h('div', { cls: this.gradeBolsa?'grade':'grade inventario' }, vagas,
+      !j.bolsa.length && h('p',{},'Mochila vazia'))), det ? h('div', { cls: 'detalhe' }, det, bots) : h('p', { cls: 'dica' }, document.body.classList.contains('toque') ? 'Toque: ver. Arraste: para um atalho ou para o chão.' : 'Clique: ver. Botão direito: usar ou equipar. Arraste: para um atalho ou para o chão.'), h('div', { cls: 'num' }, st.map(([a, b]) => [h('span', {}, a), h('b', {}, b)]))], { extra: [but(this.gradeBolsa?'Lista':'Grade',()=>{
+      this.gradeBolsa=!this.gradeBolsa; this.bolsa(); this.cam.querySelector('.corpo').scrollTop=0;
+    },'elo',{id:'modo-bolsa'}),this.pesoTxt(), h('span', { cls: 'p' }, j.pratas+' pratas')] }));
+    this.fecharCom(()=>this.fechaBolsa());
     this.cam.querySelector('.corpo').scrollTop = y0; this.encosta();
   }
   pesoTxt() { const w = this.w, a = w.carga(), b = w.capacidade(); return h('span', { cls: 'p kg' + (a > b * .9 ? ' cheio' : ''), title: 'Peso que você leva, contando o equipado' }, `${VE.kg(a)}/${VE.kg(b)} kg`); }
@@ -3605,9 +3694,44 @@ class Interface {
         vip ? but(`Comprar por ${preco} pratas`,()=>this.confirma('Comprar a casa?', `Custa ${preco} pratas da bolsa. A casa fica na sua conta.`, 'Comprar',()=>agir('comprar')),'forte',{id:'casa-comprar',disabled:j.pratas < VE.CASA.preco}) :
         [h('p',{style:'margin-bottom:8px'},`Custa ${preco} pratas do jogo. A compra pede VIP ativo.`), but('Ver o VIP',()=>this.vip(),'verde',{id:'ver-vip'})])));
   }
-  menu() {
-    const o = this.app.save.opcoes, re = () => this.menu(), b = (n, t) => but(`${t}: ${o[n] === false ? 'desligado' : 'ligado'}`, () => { o[n] = o[n] === false; VE.som.opcoes({ [n]: o[n] }); this.app.salvar(); re(); });
-    this.abrir('menu', this.painel('Menu', `O jogo não para. ${VE.nuvem.sess ? this.sitNuvem() : 'O jogo salva sozinho neste aparelho.'} Versão ${this.app.versao}`, h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px' }, but('Voltar ao jogo', () => this.fechar(), 'forte', { 'data-foco': 1, id: 'voltar' }), but('Missões', () => this.quadro_()), but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }), this.podeInstalar() && but('Instalar no aparelho', () => this.instalar(() => this.menu()), 'verde', { id: 'm-instalar' }), but('Como jogar', () => this.ajuda(() => this.menu())), VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.app.sair(), '', { id: 'sair' }))));
+  menu(aba='Personagem') {
+    const w=this.w,j=w.jog,o=this.app.save.opcoes;
+    if(aba==='Mochila') return this.bolsa();
+    const nav=['Personagem','Mochila','Magias','Auto Hunt','Conta','Ajuda'];
+    const acoes=(...itens)=>h('div',{cls:'acoesMenu'},itens);
+    let corpo,retrato;
+    if(aba==='Personagem'){
+      retrato=this.boneco(j,'menu');
+      const barra=(nome,n,max,cor)=>h('label',{cls:'medidor'},nome,h('b',{},Math.floor(n)+' / '+max),
+        h('progress',{max,value:Math.max(0,n),style:'accent-color:'+cor}));
+      corpo=[h('div',{cls:'perfil'},retrato.cv,h('div',{},h('strong',{},j.nome),
+        h('small',{},w.voc().nome+' • Nível '+j.nivel))),
+        barra('Vida',j.vida,w.vidaMax(),'#ff716d'),barra('Mana',j.folego,w.folegoMax(),'#70bfff'),
+        barra('Experiência',j.xp,VE.xpPara(j.nivel),'#ffd76a'),
+        acoes(but('Missões', () => this.quadro_()), but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }))];
+    } else if(aba==='Magias'){
+      const linha=(cv,n,c,d)=>h('div',{cls:'poder'},cv,h('strong',{},n),h('b',{},c),h('p',{},d));
+      corpo=[h('strong',{},'Habilidades • '+w.voc().nome),
+        w.voc().hab.map(d=>linha(tela(40,40,c=>{c.translate(20,20);ICHAB[d.id](c)}),d.nome,d.custo+' de mana',d.texto)),
+        h('strong',{},'Consumíveis'),
+        Object.entries(I).filter(([,d])=>['consumo','municao'].includes(d.tipo)&&w.podeUsar(d))
+          .map(([id,d])=>linha(icone(id),d.nome,'1 unidade',d.desc||this.textoItem({id})))];
+    } else if(aba==='Conta'){
+      const re = () => this.menu('Conta'), b = (n, t) => but(`${t}: ${o[n] === false ? 'desligado' : 'ligado'}`, () => { o[n] = o[n] === false; VE.som.opcoes({ [n]: o[n] }); this.app.salvar(); re(); });
+      corpo=[h('p',{},`O jogo não para. ${VE.nuvem.sess ? this.sitNuvem() : 'O jogo salva sozinho neste aparelho.'} Versão ${this.app.versao}`),acoes(
+        this.podeInstalar() && but('Instalar no aparelho', () => this.instalar(() => this.menu()), 'verde', { id: 'm-instalar' }),
+        VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.app.sair(), '', { id: 'sair' }))];
+    } else if(aba==='Auto Hunt' && w.gm) corpo='Caça automática indisponível para GM.';
+    else {
+      if(aba==='Ajuda') this.ajuda(); else this.painelAuto();
+      corpo=Array.from(this.cam.querySelector('.corpo').childNodes);
+    }
+    this.abrir('menu',this.painel('Menu',null,[
+      h('nav',{},nav.map(n=>but(n,()=>this.menu(n),n===aba?'forte':''))),
+      h('section',{},corpo)
+    ],{id:'menuJogo',semFechar:true,extra:but('Voltar ao jogo · ESC',()=>this.fechar(),'elo',{id:'voltar'})}));
+    this.medidores=retrato && this.cam.querySelectorAll('.medidor');
+    retrato?.pinta();
   }
   // ================================================================ mortes e vitória
   redes() { return h('div', { cls: 'redes' }, VE.REDES.map(([a, b, u]) => h('a', { href: u, target: '_blank', rel: 'noopener' }, a, h('small', {}, b)))); }
@@ -3617,7 +3741,7 @@ class Interface {
     const lista = e.sino ? [l('Você não perdeu nada', 'Experiência, bolsa, pratas e equipamento voltaram com você.'), l('O sininho quebrou', `Outra queda assim custa caro. Conserte com a Irmã Bento, aqui no templo: ${VE.precoSininho(j.nivel)} pratas ou ${VE.SININHO.pecas} Lascas de Bronze.`)]
       : [e.protegido ? l('Experiência', `Nada perdido: até o nível ${M.protegido} ela está a salvo.`) : l('Experiência', `Menos ${e.xp} XP (${M.xp * 100}% do total).` + (e.nivel < e.nivelAntes ? ` Você caiu do nível ${e.nivelAntes} para o ${e.nivel}.` : '')), l('Bolsa e pratas', e.largou ? 'Ficaram onde você caiu. ' + some : 'Você não carregava nada.'),
         h('div', { cls: 'linha' + (e.caiu.length ? ' ruim' : ''), id: 'caiu' }, h('p', {}, h('strong', {}, e.caiu.length ? (e.caiu.length > 1 ? 'Caíram do corpo' : 'Caiu do corpo') : 'Equipamento'), e.caiu.length ? e.caiu.map(nomeItem).join(', ') + '. Está junto da bolsa.' + (e.caiu.some(q => I[q.id].tipo === 'arma') ? ' Uma arma simples foi emprestada a você.' : '') : 'Nada caiu do corpo.')), l('Fraqueza', `Por ${M.fraco / 60} minutos de jogo você bate menos e se recupera mais devagar.`)];
-    this.abrir('morte', h('div', { cls: 'fimde', style: 'background:' + (e.sino ? 'rgba(52,58,74,.94)' : 'rgba(10,12,28,.96)') }, h('div', { cls: 'cx' }, tela(92, 92, c => A.sino(c, 46, 48, 4, '#c9cfdc', 1)), h('h2', {}, e.sino ? 'O sino tocou uma vez' : 'O sino dobrou três vezes'), h('p', {}, `Quem derrubou você: ${e.por}.`), h('div', { cls: 'lista perdas' }, lista), h('div', { cls: 'bots c' }, but('Voltar de pé', () => { this.limpar(); this.cmd({ tipo: 'renascer' }); }, 'forte', { id: 'renascer', 'data-foco': 1 })))));
+    this.abrir('morte', h('div', { cls: 'fimde', style: 'background:' + (e.sino ? 'rgba(52,58,74,.94)' : 'rgba(10,12,28,.96)') }, h('div', { cls: 'cx' }, tela(92, 92, c => A.sino(c, 46, 48, 4, '#c9cfdc', 1)), h('h2', {}, e.sino ? 'O sino tocou uma vez' : 'O sino dobrou três vezes'), h('p', {}, `Quem derrubou você: ${e.por}.`), h('div', { cls: 'lista perdas' }, lista), h('div', { cls: 'bots c' }, but('Voltar de pé', () => { this.cmd({ tipo: 'renascer' }); this.limpar(true); }, 'forte', { id: 'renascer', 'data-foco': 1 })))));
   }
   vitoria() { this.abrir('vitoria', this.painel('O Papo-de-Ferro caiu', null, [h('p', {}, 'A corrente soltou um Elo Verde. Pegue o saque e leve ao Tonho: ele sabe o que fazer. O chefe volta quando amanhecer.'), h('p', {}, h('strong', {}, 'De onde vem essa corrente? '), 'A série VIDA EXTRA sai todo dia, às 18h, e o público decide o próximo passo. Vote nos comentários do episódio de hoje:'), this.redes(), h('div', { cls: 'bots c' }, but('Continuar jogando', () => this.fechar(), 'forte', { id: 'seguir' }))])); }
 }
@@ -3661,7 +3785,7 @@ class Entrada {
     if (mov && baixo && app.jogando() && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!k.startsWith('arrow')) return; this.teclas.delete(mov); this.virou.add(mov); if (!this.teclas.size) this.mandaDir(0, 0); app.comando({ tipo: 'virar', dx: mov === 'r' ? 1 : mov === 'l' ? -1 : 0, dy: mov === 'b' ? 1 : mov === 'c' ? -1 : 0 }); return; }
     if (mov && this.virou.has(mov)) { if (baixo && e.repeat) return e.preventDefault(); this.virou.delete(mov); }
     if (mov) { if (!baixo) this.teclas.delete(mov); else if (app.jogando()) this.teclas.add(mov); if (app.jogando()) e.preventDefault(); const t = this.teclas; this.mandaDir((t.has('r') ? 1 : 0) - (t.has('l') ? 1 : 0), (t.has('b') ? 1 : 0) - (t.has('c') ? 1 : 0)); return; }
-    if (!baixo || e.repeat || e.ctrlKey || e.metaKey) return; VE.som.iniciar(); if (k === 'escape') { if (ui.aberto) ui.fechar(); else if (ui.fechaJogador()) return; else if (app.jogando()) ui.menu(); return; } if (k === 'b' || k === 'i') { if (ui.aberto === 'bolsa') ui.fechar(); else if (app.jogando()) ui.bolsa(); return; } if (!app.jogando()) return;
+    if (!baixo || e.repeat || e.ctrlKey || e.metaKey) return; VE.som.iniciar(); if (k === 'escape') { if (ui.aberto==='bolsa') ui.menu(); else if (ui.aberto) ui.fechar(); else if (ui.fechaJogador()) return; else if (app.jogando()) ui.menu(); return; } if (k === 'b' || k === 'i') { ui.alternaBolsa(); return; } if (!app.jogando()) return;
     if (k === ' ') { e.preventDefault(); app.comando({ tipo: 'alvoProximo', trocar: 1 }); } else if (/^[1-8]$/.test(k)) ui.usarAtalho(+k - 1); else if (VE.TECLAS_MAGIA.includes(k)) ui.magia(VE.TECLAS_MAGIA.indexOf(k)); else if (k === 'm') ui.mapaGrande(); else if (k === 'v') ui.ficha(); else if (k === 'p') ui.amigos(); else if (k === 'enter') { e.preventDefault(); if (app.rede) ui.chat(true); } else if (k === 'q') ui.pocao(0); else if (k === 'r') ui.pocao(1); else if (k === 'e' || k === 'f') app.usarPerto();
   }
   mandaDir(dx, dy) { if (dx === this.dir[0] && dy === this.dir[1]) return; this.dir = [dx, dy]; if (this.app.mundo) this.app.comando({ tipo: 'dir', dx, dy }); }
@@ -3713,7 +3837,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '22 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '23 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
