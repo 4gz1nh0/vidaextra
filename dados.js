@@ -11,15 +11,15 @@
 window.VIDA_EXTRA = {
   totalDePartes: 20,
 
-  nico: { nivel: 6, vida: 4, vidaMaxima: 110 },
+  nico: { nivel: 7, vida: 4, vidaMaxima: 120 },
 
   votacao: {
-    fecha: "2026-12-29T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Matar ou poupar?",
-    contexto: "Falta um golpe só. Mas o monstro da mata não estava caçando: ele tem um filhote.",
+    fecha: "2026-12-30T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Arqueira ou filhote?",
+    contexto: "Os cupins puxam os dois para lados opostos, e o Nico só alcança um.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "MATAR", cor: "coral", texto: "O Nico fica mais forte e todos saem vivos, mas o filhote fica sozinho." },
-      { palavra: "POUPAR", cor: "azul", texto: "A mãe se levanta, com o Nico em 4 de vida e uma arqueira ferida." }
+      { palavra: "ARQUEIRA", cor: "coral", texto: "Ela luta com o Nico, mas o filhote some e a mãe vira inimiga." },
+      { palavra: "FILHOTE", cor: "azul", texto: "A mãe fica do lado do Nico, mas a arqueira desce sozinha, sem flecha." }
     ]
   },
 
@@ -75,10 +75,18 @@ window.VIDA_EXTRA = {
     {
       parte: 7, titulo: "Falta um golpe", capa: "img/capa-7.webp",
       resumo: "Na mata, quem faz barulho morre. E o monstro não estava caçando.",
-      opcoes: ["MATAR", "POUPAR"], venceu: "",      // vazio = votação aberta
+      opcoes: ["MATAR", "POUPAR"], venceu: "POUPAR",
       instagram: "https://www.instagram.com/reel/Dhga5NRg3Pt/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7724462868426427656",
       youtube: "https://www.youtube.com/shorts/ZW22v7GsxSc"
+    },
+    {
+      parte: 8, titulo: "Eu só salvo um", capa: "img/capa-8.webp",
+      resumo: "O monstro poupado salva o Nico. Aí os cupins chegam, e não dá para salvar todo mundo.",
+      opcoes: ["ARQUEIRA", "FILHOTE"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/Dhi_sQ4BpgN/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7724833848533552436",
+      youtube: "https://www.youtube.com/shorts/p-qM9XcLkLM"
     }
   ],
 
