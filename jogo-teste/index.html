@@ -82,6 +82,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .posicoes{--s:min(60px,calc((100vw - 90px)/8));display:flex;gap:5px;justify-content:center;margin-bottom:9px}
 #cond{position:absolute;left:calc(8px + var(--l));top:calc(72px + var(--t));display:flex;gap:4px;font:700 11.5px/20px RC}
 #cond .c{background:rgba(11,18,44,.82);border-radius:7px;padding:0 7px;height:20px;display:flex;align-items:center;gap:3px;color:#bfe6c8}#cond .ruim{color:#ff9d8f}#cond canvas{width:16px;height:16px}
+#cond #modo-ataque{min-height:0;line-height:1;white-space:nowrap}
 #cond .fraco{background:#7d3c98;color:#fff}#ficha .fraco{color:#e3b6ff;font-weight:700}.fimde .perdas{text-align:left;margin:10px 0}.fimde .perdas .linha p{margin:0;font-size:16px}.fimde .perdas .ruim{box-shadow:inset 3px 0 0 #ff8a70}
 #usar{position:absolute;left:50%;bottom:calc(78px + var(--b));transform:translateX(-50%);background:var(--laranja);color:#1c1430;padding:9px 20px;font-size:17px;border-radius:22px;white-space:nowrap}
 #usar small{font:400 13px RC;margin-left:6px}
@@ -324,7 +325,7 @@ VE.VOCACOES = {
     nome: 'Acendedor', arma: 'luz1', cor: '#4b57a8',
     texto: 'Magia de fogo. Muita mana, que volta rápido, e pouca vida. Cada ataque gasta 3 de mana: sem ela, o fogo sai bem fraco.',
     carga: 150, cargaNv: 10, vida: 120, vidaNv: 9, folego: 95, folegoNv: 17, alcance: 3, ritmo: 1.6, mult: 1.2, defesa: 0, bloqueio: 0, resiste: 1, custoTiro: 3,
-    regen: { vida: 3.2, mana: .7 }, treino: { arma: [40, 1.4], defesa: [40, 1.3], magia: [80, 1.14] },
+    regen: { vida: 3.2, mana: .5 }, treino: { arma: [40, 1.4], defesa: [40, 1.3], magia: [80, 1.14] },
     hab: [
       { id: 'fagulha', nome: 'Fagulhão', nivel: 1, custo: 24, espera: 1.6, grupo: 'ataque', texto: 'Explode no alvo e, mais fraco, em volta dele' },
       { id: 'clarao', nome: 'Clarão', nivel: 3, custo: 30, espera: 1.6, grupo: 'ataque', texto: 'Queima e atordoa quem está perto' },
@@ -780,6 +781,34 @@ VE.mapa = id => {
     if (o.solido) for (let b = 0; b < o.h; b++) for (let a = 0; a < o.w; a++) m.solido[(y + b) * w + x + a] = 1;
   });
   m.predioEm = (x, y) => m.predios.find(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null;
+  // Áreas de chegada compartilhadas, inclusive a primeira casa de saída.
+  const entradas = [m.dado.chegada, m.dado.renascer, ...Object.values(VE.MAPAS)
+    .flatMap(q => q.objetos.filter(o => o[3]?.portal?.[0] === id).map(o => o[3].portal.slice(1, 3)))].filter(Boolean);
+  m.chegadas = entradas;
+  // Na cidade, compartilhar casas cuja ocupação isolaria parte da rua.
+  const gargalos = new Set();
+  if (m.seguro) {
+    const bloqueado = m.solido.slice();
+    for (const [, x, y, op] of d.npcs) if (!op?.anda) bloqueado[y*w+x] = 1;
+    const ordem = new Int32Array(w*h);
+    let tempo = 0;
+    function visitar(i, pai) {
+      let menor = ordem[i] = ++tempo, filhos = 0;
+      for (const k of [i-w, i+w, i-1, i+1]) {
+        if (k === pai || k < 0 || k >= w*h || bloqueado[k] || Math.abs(k%w-i%w) > 1) continue;
+        if (ordem[k]) menor = Math.min(menor, ordem[k]);
+        else {
+          filhos++;
+          const volta = visitar(k, i);
+          if (pai < 0 ? filhos > 1 : volta >= ordem[i]) gargalos.add(i);
+          menor = Math.min(menor, volta);
+        }
+      }
+      return menor;
+    }
+    for (let i = 0; i < w*h; i++) if (!bloqueado[i] && !ordem[i]) visitar(i, -1);
+  }
+  m.passagemLivre = (x, y) => gargalos.has(y*w+x) || entradas.some(([a, b]) => Math.max(Math.abs(x-a), Math.abs(y-b)) <= 1);
   return prontos[id] = m;
 };
 })();
@@ -894,7 +923,13 @@ class Mundo {
   // ------------------------------------------------------------ grade
   solido(L, x, y) { const m = L.mapa; if (x < 0 || y < 0 || x >= m.w || y >= m.h) return true; if (this.abertos(L, x, y)) return false; return !!m.solido[y * m.w + x]; }
   abertos(L, x, y) { const g = L.mapa.objetos.find(o => o.tipo === 'grade'); return g && this.jog && this.jog.abriu.grade && y === g.y && x >= g.x && x < g.x + g.w; }
-  ocupante(L, x, y, menos) { for (const e of L.ents) { if (e === menos) continue; const t = e.tam || 1; if (x >= e.x && x < e.x + t && y >= e.y && y < e.y + t) return e; } const j = this.jog; if (j && j !== menos && j.mapa === L.id && j.x === x && j.y === y) return j; return null; }
+  ocupante(L, x, y, menos) {
+    if (menos && menos === this.jog) {
+      if (L.mapa.passagemLivre(x, y)) return L.ents.find(e => e.tipo === 'n' && e.x === x && e.y === y);
+      const rede = VE.presenca;
+      if (rede?.dentro && rede.la === L.id) for (const e of rede.outros.values()) if (e.ax === x && e.ay === y) return e;
+    }
+    for (const e of L.ents) { if (e === menos) continue; const t = e.tam || 1; if (x >= e.x && x < e.x + t && y >= e.y && y < e.y + t) return e; } const j = this.jog; if (j && j !== menos && j.mapa === L.id && j.x === x && j.y === y) return j; return null; }
   livre(L, x, y, tam = 1, menos) { for (let b = 0; b < tam; b++) for (let a = 0; a < tam; a++) if (this.solido(L, x + a, y + b) || this.ocupante(L, x + a, y + b, menos)) return false; return true; }
   livrePerto(L, x, y, tam = 1) { for (let r = 0; r < 5; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && this.livre(L, x + i, y + j, tam) && !this.portalEm(L, x + i, y + j)) return [x + i, y + j]; return null; }
   portalEm(L, x, y) { return L.mapa.objetos.find(o => o.portal && x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h); }
@@ -941,6 +976,7 @@ class Mundo {
   }
   entrar(dados) {
     const j = this.jog = Object.assign(dados, { tipo: 'j', id: 'eu', tam: 1, fx: dados.x, fy: dados.y, mt: -9, md: 1, dir: dados.dir || 'b' });
+    if (!this.modosAtaque().includes(j.modoAtaque)) j.modoAtaque = 'Seguir';
     Object.assign(j, { alvo: null, caminho: null, rumo: null, querDir: null, guarda: null, segurou: null, noPortal: null, empurrou: 0, meta: null, bate: 0, espera: [0, 0, 0], grupo: {}, beber: 0, bloqs: 0, bloqT: 0, cascoAte: 0, ultimoGolpe: -99, fase: 'vivo', persegue: true });
     { const e = dados.tempos || {}; j.beber = e.beber || 0; j.cascoAte = e.casco || 0; j.espera = [0, 1, 2].map(i => (e.espera && e.espera[i]) || 0); j.grupo = { ...e.grupo }; this.pontosSalvos = dados.pontos || null; delete j.tempos; delete j.pontos; }
     const pos = !!j.renascer; delete j.renascer; if (pos) { j.mapa = 'vau'; [j.x, j.y] = VE.MAPAS.vau.renascer; j.fx = j.x; j.fy = j.y; }
@@ -1106,6 +1142,12 @@ class Mundo {
     const longe = (x, y) => Math.hypot(x - r.x, y - r.y), w = L.mapa.w; let melhor = longe(j.x, j.y) - .9, alvo = null; const vistos = new Set([j.y * w + j.x]);
     for (const k of vistos) { const x = k % w, y = (k - x) / w, q = longe(x, y); if (q < melhor) { melhor = q; alvo = [x, y]; } for (const [a, c] of DIRS) { const nx = x + a, ny = y + c; if (!this.barraSabido(L, nx, ny) && this.viu(L.id, nx, ny) && !(a && c && (this.barraSabido(L, nx, y) || this.barraSabido(L, x, ny)))) vistos.add(ny * w + nx); } }
     r.fim = 1; j.caminho = alvo && this.caminho(L, j, (x, y) => x === alvo[0] && y === alvo[1], 9999, true, (x, y) => this.viu(L.id, x, y)); j.tentou = 0;
+  }
+  modosAtaque() { return this.voc().alcance > 1 ? ['Seguir', 'Ficar parado', 'Manter distância'] : ['Seguir', 'Ficar parado']; }
+  c_modoAtaque(c, j) {
+    const modos = this.modosAtaque();
+    j.modoAtaque = modos[(modos.indexOf(j.modoAtaque) + 1) % modos.length];
+    j.persegue = !!j.alvo;
   }
   c_alvo({ id }, j, L) { const m = L.ents.find(e => e.id === id && e.tipo === 'm'); j.alvo = m ? m.id : null; j.persegue = !!m; if (m) { j.caminho = null; j.meta = null; } }
   c_alvoProximo(c, j, L) {
@@ -1372,7 +1414,7 @@ class Mundo {
     switch (h.id) {
       case 'badalada': this.ev('fx', { fx: 'anel', x: j.x, y: j.y, r: 1.7, cor: '#ffd76a', som: 'badalada' }); for (const e of this.emVolta(L, j.x, j.y, 1)) this.ferirMonstro(L, e, 1.4); break;
       case 'investida': {
-        const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= 1, 900); if (this.dist(m, j.x, j.y) > 1 && (!cam || cam.length > 6)) { this.aviso('Sem caminho.'); return; }
+        const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= 1, 900, true, (x, y) => this.livre(L, x, y, 1, j)); if (this.dist(m, j.x, j.y) > 1 && (!cam || cam.length > 6)) { this.aviso('Sem caminho.'); return; }
         if (this.dist(m, j.x, j.y) > 1) { const [x, y] = cam[cam.length - 1]; this.ev('fx', { fx: 'rastro', x: j.x, y: j.y, x2: x, y2: y, cor: '#ff9d6a', som: 'zum' }); this.passar(j, x, y, .16); j.pulou = 1; j.caminho = null; }
         this.depois(.14, () => { if (L.ents.includes(m)) this.ferirMonstro(L, m, 1.5, { atordoa: 1.4 }); }); break;
       }
@@ -1428,7 +1470,17 @@ class Mundo {
       else if (j.caminho && j.caminho.length) { const [x, y] = j.caminho.shift(); if (!this.mover(L, j, x - j.x, y - j.y, this.velocidade())) { const f = j.caminho[j.caminho.length - 1] || [x, y]; j.tentou = (j.tentou || 0) + 1; j.caminho = j.tentou < 6 ? this.caminho(L, j, (a, b) => a === f[0] && b === f[1]) : null; } else { j.tentou = 0; this.passoSom(j); } }
       else if (j.rumo) { j.caminho = null; this.passoRumo(L, j); }
       else { j.caminho = null; if (j.meta) { const a = j.meta; j.meta = null; if (this.alcanca(a, j)) { this.usar(a, j, L); if (this.L !== L) return; } }
-        else if (m && j.persegue) { const al = this.tiro().alcance; if (this.dist(m, j.x, j.y) > al || !this.ve(L, j.x, j.y, m.x, m.y)) { if (this.t >= (j.repensa || 0)) { j.repensa = this.t + .1; const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= al && this.ve(L, x, y, m.x, m.y), 900); if (cam) { const [x, y] = cam[0]; if (this.mover(L, j, x - j.x, y - j.y, this.velocidade())) this.passoSom(j); } } } } }
+        else if (m && j.persegue && j.modoAtaque !== 'Ficar parado') {
+          const al = this.tiro().alcance, atual = this.dist(m, j.x, j.y);
+          if (j.modoAtaque === 'Manter distância' && atual < Math.min(3, al)) {
+            for (const [dx, dy] of DIRS) {
+              const x = j.x + dx, y = j.y + dy, dist = this.dist(m, x, y);
+              if (dist > atual && dist <= al && !this.portalEm(L, x, y) && this.ve(L, x, y, m.x, m.y) && this.mover(L, j, dx, dy, this.velocidade())) {
+                this.passoSom(j);
+                break;
+              }
+            }
+          } else if (this.dist(m, j.x, j.y) > al || !this.ve(L, j.x, j.y, m.x, m.y)) { if (this.t >= (j.repensa || 0)) { j.repensa = this.t + .1; const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= al && this.ve(L, x, y, m.x, m.y), 900); if (cam) { const [x, y] = cam[0]; if (this.mover(L, j, x - j.x, y - j.y, this.velocidade())) this.passoSom(j); } } } } }
     }
     if (m && this.t >= j.bate) {
       const v = this.voc(), tr = this.tiro(); if (this.dist(m, j.x, j.y) <= tr.alcance && this.ve(L, j.x, j.y, m.x, m.y)) {
@@ -1533,7 +1585,7 @@ class Mundo {
   // ------------------------------------------------------------ salvar
   tempos(j) { const f = v => Math.max(0, Math.round(((v || 0) - this.t) * 10) / 10), g = {}; for (const k in j.grupo) if (f(j.grupo[k])) g[k] = f(j.grupo[k]); return { beber: f(j.beber), casco: f(j.cascoAte), espera: j.espera.map(f), grupo: g }; }
   retrato() { // parte do estado que vai para o save
-    const j = this.jog; let jog = null; if (j) { jog = {}; for (const k of ['pid', 'mortes', 'nome', 'voc', 'visual', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'fraco', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.tempos = this.tempos(j); jog.pontos = this.retratoPontos(); jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
+    const j = this.jog; let jog = null; if (j) { jog = {}; for (const k of ['pid', 'mortes', 'nome', 'voc', 'visual', 'modoAtaque', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'fraco', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.tempos = this.tempos(j); jog.pontos = this.retratoPontos(); jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
     return JSON.parse(JSON.stringify({ hora: this.hora, conta: this.conta, jogador: jog, chao: this.chaoParaSave(), limpoEm: this.limpoEm }));
   }
 }
@@ -1712,13 +1764,21 @@ VE.presenca = {
   // ------------------------------------------------------------ o que chega
   // x, y: quadro para onde o desenho vai. ax, ay: onde ele está de verdade, contando a fila. folga: quanto a rede dele varia
   novo(d) { return { n: String(d.n).slice(0, 14), nome: String(d.n).slice(0, 14), x: d.x, y: d.y, ax: d.x, ay: d.y, fx: d.x, fy: d.y, mt: -9, md: .01, dir: d.d, h: d.h ?? 100, f: d.f ?? 100, fila: [], folga: .02, espero: 0, ...this.veste(d) }; },
-  veste(d) { const ids = Object.entries(d.eq || {}).filter(([, id]) => VE.ITENS[id]), m = this.la && VE.mapa(this.la); return { voc: d.voc, nivel: d.nv, visual: d.vis, equip: Object.fromEntries(ids.map(([k, id]) => [k, { id }])), vel: VE.velocidade(d.nv, ids.map(q => q[1]), !m || m.seguro) }; },
+  veste(d) { const m = this.la && VE.mapa(this.la); return { voc: d.voc, nivel: d.nv, visual: d.vis, vel: VE.velocidade(d.nv, [], !m || m.seguro) }; },
   poe(d) { if (!VE.VOCACOES[d.voc]) return; const e = this.outros.get(d.n); if (e && longe(e.ax, e.ay, d.x, d.y) < 2) { Object.assign(e, this.veste(d), { h: d.h ?? 100, f: d.f ?? 100 }); this.acerta(e, d.x, d.y); } else this.outros.set(d.n, this.novo(d)); },
   // a posição que eu tinha não bate com a do servidor: vale a dele, deslizando se for perto
   acerta(e, x, y) { if (e.ax === x && e.ay === y) return; const [a, b] = this.lugar(e); e.fila.length = 0; e.x = e.ax = x; e.y = e.ay = y; const l = longe(a, b, x, y); if (l > 3) { e.fx = x; e.fy = y; e.mt = -9; } else { e.fx = a; e.fy = b; e.mt = agora(); e.md = Math.max(.01, l / e.vel * .7); } },
   chegou(d) {
     if (d.t === 'vau') { if ((d.m || 'vau') !== this.la) return; const j = this.eu(); this.dentro = !!j && j.mapa === this.la; this.negou = 0; const l = new Set(d.lista.map(q => q.n)); for (const n of this.outros.keys()) if (!l.has(n)) this.outros.delete(n); for (const q of d.lista) this.poe(q); return; }
-    if (d.t === 'vauNao') { if (d.vip) VE.nuvem.vip = 0; this.dentro = false; this.passos = ''; this.pedir = performance.now() + (d.cheia ? 60000 : this.negou++ ? 1500 : 200); return; } if (!this.dentro) return;
+    if (d.t === 'vauNao' || d.t === 'vauAjuste') {
+      const j = this.eu();
+      if (j && j.mapa === d.m && Number.isInteger(d.x) && Number.isInteger(d.y)) {
+        Object.assign(j, { x: d.x, fx: d.x, y: d.y, fy: d.y, mt: -9, caminho: null, pulou: 0 });
+        this.pos = [j.x, j.y, j.dir];
+        this.passos = '';
+      }
+      if (d.t === 'vauAjuste') return;
+      if (d.vip) VE.nuvem.vip = 0; this.dentro = false; this.passos = ''; this.pedir = performance.now() + (d.cheia ? 60000 : this.negou++ ? 1500 : 200); return; } if (!this.dentro) return;
     if (d.t === 'vauEntra') return this.poe(d);
     const e = this.outros.get(d.n); if (!e) return; if (d.t === 'vauSai') this.outros.delete(d.n); else if (d.t === 'vauVida') { e.h = d.h; e.f = d.f; } else if (d.t === 'vauMuda') { if (VE.VOCACOES[d.voc]) Object.assign(e, this.veste(d)); }
     else if (d.t === 'vauAnda') {
@@ -2170,7 +2230,7 @@ const V = A.VISUAIS = {
 // visual do jogador a partir do estado
 A.PELES = ['#f3cba3', '#e3ae7d', '#b97f55', '#83553a', '#f1b9a4', '#5b3827']; A.CABELOS = ['#20222e', '#6b3d22', '#c98a2e', '#a43a2c', '#a9adba', '#3465a8', '#3f8a5b', '#7a4a9c']; A.CORTES = ['cuia', 'longo', 'coque', 'tranca', 'espetado', 'cacheado', 'coques', 'careca'];
 A.CORES = [null, '#b33a2b', '#d9772a', '#d9a92e', '#3f7d4a', '#33619c', '#6a4590', '#c4668a', '#e2d3ae', '#474d5e']; const ROUPAS = [null, 'couraca', 'mata', 'vela', 'viajante', '', 'vela', 'couraca'], DA_VOC = { elo: 'couraca', mata: 'mata', luz: 'vela' }, COR2 = { couraca: '#c3cedb', mata: '#8a5a34', vela: '#f2c14e', viajante: '#d9a92e', '': '#5a3820' };
-A.doJogador = j => { const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc], e = j.equip || {}, I = VE.ITENS, eq = k => e[k] && I[e[k].id]; return { pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7, cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', corpo: eq('corpo') && (cor || eq('corpo').cor), pes: eq('pes') && eq('pes').cor, escudo: eq('escudo') && eq('escudo').cor, cabeca: !v.capacete && eq('cabeca') && { id: e.cabeca.id, cor: eq('cabeca').cor }, arma: e.arma && e.arma.id, serio: 1 }; };
+A.doJogador = j => { const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc]; return { pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7, cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', serio: 1 }; };
 
 // ================================================================= monstros
 // o: {t, anda, passo, golpe 0..1|-1, preparo 0..1, vira (-1 esquerda, 1 direita), dir, furia}
@@ -2852,7 +2912,7 @@ class Interface {
     const pinta = () => { if (!cv.isConnected && this.aberto === tela_) return; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 300, 316); c.translate(150, 268); c.scale(4, 4); c.lineJoin = 'round'; const t = performance.now() / 1000, q = t % 5; A.pessoa(c, { ...A.doJogador({ voc: e.voc, visual: e.visual, equip: e.equip || { arma: { id: VE.VOCACOES[e.voc].arma } } }), dir: 'brcl'[g], anda: q > 3.2, passo: t * 9, golpe: q > 1 && q < 1.5 ? (q - 1) / .5 : -1 }, t); if (this.aberto === tela_) requestAnimationFrame(pinta); }; return { cv, pinta }; }
   opcoesVisual(e) {
     const cor = { pele: A.PELES, cabelo: A.CABELOS, cor: A.CORES, cor2: A.CORES }, nomes = { pele: 'Pele', corte: 'Cabelo', cabelo: 'Cor do cabelo', roupa: 'Roupa', cor: 'Cor da roupa', cor2: 'Detalhes', capacete: 'Capacete' }, linhas = [];
-    const opcoes = {...VE.VISUAL}; if (!this.w?.vipAtivo?.()) opcoes.roupa = opcoes.roupa.slice(0,6);
+    const opcoes = {...VE.VISUAL}; delete opcoes.capacete; if (!this.w?.vipAtivo?.()) opcoes.roupa = opcoes.roupa.slice(0,6);
     for (const [k, l] of Object.entries(opcoes)) { const n = h('b'), am = h('i'), pinta = () => { const i = e.visual[k], c = cor[k] && cor[k][i]; n.textContent = l[i] || VE.VISUAL[k][i]; am.hidden = !c; am.style.background = c || ''; }, muda = d => () => { e.visual[k] = (e.visual[k] + d + l.length) % l.length; pinta(); VE.som.tocar('clique'); }; linhas.push([pinta, h('div', { cls: 'op', 'data-op': k }, but('‹', muda(-1), '', { 'aria-label': nomes[k] + ': anterior' }), h('span', { 'aria-live': 'polite' }, h('small', {}, nomes[k]), h('em', {}, am, n)), but('›', muda(1), '', { 'aria-label': nomes[k] + ': próximo' }))]); pinta(); }
     const todas = () => linhas.forEach(q => q[0]()); return h('div', { cls: 'ops' }, linhas.map(q => q[1]), h('div', { cls: 'bots' }, but('Sortear', () => { for (const k in VE.VISUAL) if (k !== 'capacete') e.visual[k] = Math.floor(Math.random() * opcoes[k].length); todas(); }, '', { id: 'v-sortear' }), but('Padrão', () => { e.visual.roupa = e.visual.cor = e.visual.cor2 = 0; todas(); }, '', { id: 'v-padrao', title: 'Roupa e cores da vocação' })));
   }
@@ -2892,7 +2952,8 @@ class Interface {
       q.b.addEventListener('pointerup', () => { if (tm && !longo) this.usarAtalho(i); solta(); }); for (const n of ['pointercancel', 'pointerleave']) q.b.addEventListener(n, solta); return q; });
     k.magias = v.hab.map((d, i) => { const q = { u: h('u'), em: h('em') }; q.b = ap('h' + i, 'magia', () => this.magia(i), tela(40, 40, c => { c.translate(20, 20); ICHAB[d.id](c); }), q.u, q.em, h('small', {}, d.custo), h('span', { cls: 'tecla' }, VE.TECLAS_MAGIA[i].toUpperCase())); q.b.setAttribute('aria-label', `${d.nome}: ${d.custo} de mana`); q.b.title = `${d.nome} (${VE.TECLAS_MAGIA[i].toUpperCase()}): ${d.texto}. ${d.custo} de mana`; return q; });
     const bater = ap('bater', '', () => this.cmd({ tipo: 'alvoProximo', trocar: 1 }), tela(50, 50, c => { c.translate(25, 28); c.strokeStyle = '#fff'; c.lineWidth = 3.4; c.beginPath(); c.arc(0, -3, 13, 0, 7); for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { c.moveTo(a * 8, b * 8 - 3); c.lineTo(a * 19, b * 19 - 3); } c.stroke(); }), h('b', {}, 'ALVO'), h('span', { cls: 'tecla' }, 'Espaço')); bater.setAttribute('aria-label', 'Escolher alvo e atacar');
-    k.usar = h('button', { type: 'button', id: 'usar', hidden: true, on: { click: () => this.app.usarPerto(), pointerdown: e => { if (e.pointerType === 'touch') { VE.som.iniciar(); this.app.usarPerto(); } } } }); k.rec = h('div', { id: 'recados', role: 'status' }); k.let = h('div', { id: 'letreiro' }); k.pegos = h('div', { id: 'pegos', role: 'log', 'aria-label': 'Itens pegos' }); k.insp = h('div', { id: 'inspeciona', hidden: true }); k.chI = h('i'); k.fome = h('span', { cls: 'c' }); k.flechas = h('span', { cls: 'c', hidden: w.jog.voc !== 'mata' }, tela(20, 20, c => { c.translate(10, 10); c.scale(.5, .5); A.icone(c, 'flecha'); }), h('b')); k.fraco = h('span', { cls: 'c fraco', hidden: true, title: 'Você caiu sem o sininho: bate menos e recupera vida e mana mais devagar' }); k.cond = h('div', { id: 'cond' }, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
+    k.usar = h('button', { type: 'button', id: 'usar', hidden: true, on: { click: () => this.app.usarPerto(), pointerdown: e => { if (e.pointerType === 'touch') { VE.som.iniciar(); this.app.usarPerto(); } } } }); k.rec = h('div', { id: 'recados', role: 'status' }); k.let = h('div', { id: 'letreiro' }); k.pegos = h('div', { id: 'pegos', role: 'log', 'aria-label': 'Itens pegos' }); k.insp = h('div', { id: 'inspeciona', hidden: true }); k.chI = h('i'); k.fome = h('span', { cls: 'c' }); k.flechas = h('span', { cls: 'c', hidden: w.jog.voc !== 'mata' }, tela(20, 20, c => { c.translate(10, 10); c.scale(.5, .5); A.icone(c, 'flecha'); }), h('b')); k.fraco = h('span', { cls: 'c fraco', hidden: true, title: 'Você caiu sem o sininho: bate menos e recupera vida e mana mais devagar' }); k.modo = but(w.jog.modoAtaque, () => this.cmd({ tipo: 'modoAtaque' }), 'c', { id: 'modo-ataque', title: 'Mudar movimento ao atacar' });
+    k.cond = h('div', { id: 'cond' }, k.modo, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
     k.dir = h('div', { id: 'zona', cls: 'toca' }, h('div', { id: 'direcional' }, h('i'))); el.append(k.dir, est, k.extra, k.cond, k.missao, canto, h('div', { id: 'barra' }, k.barra.map(q => q.b)), h('div', { id: 'acoes' }, k.magias.map(q => q.b), bater), k.usar, k.ficha, k.faixa, this.montarChat() || '', k.party = h('div', { id: 'party', hidden: true }), k.convite = h('div', { id: 'convite', role: 'alert', hidden: true }), k.jog = h('div', { id: 'jogador', role: 'dialog', hidden: true }), k.pegos, k.insp, k.rec, k.chefe, k.let); this.app.entrada.direcional(k.dir); this.miniId = null; this.bases = {}; this.cache = {}; el.classList.remove('com-ficha'); this.partyMudou();
   }
   pocao(i) { const w = this.w; if (i === 1) return this.cmd({ tipo: 'consumir', id: 'cha' }); const f = w.vidaMax() - w.jog.vida; const id = w.conta_('caldao') && (f > 70 || !w.conta_('caldo')) ? 'caldao' : 'caldo'; this.cmd({ tipo: 'consumir', id }); }
@@ -2926,6 +2987,7 @@ class Interface {
     this.poe('v', vv + '/' + vm, s => { k.sv.textContent = s; k.iv.style.transform = `scaleX(${vv / vm})`; k.bv.classList.toggle('baixa', vv < vm * .25); }); this.poe('f', Math.floor(j.folego) + '/' + fm, s => { k.sf.textContent = s; k.ifo.style.transform = `scaleX(${j.folego / fm})`; }); this.poe('x', j.xp + ':' + j.nivel, () => { k.ix.style.transform = `scaleX(${j.xp / VE.xpPara(j.nivel)})`; k.nv.textContent = j.nivel; });
     this.poe('e', j.vidaExtra, n => { const c = k.extraC.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 30, 30); A.sino(c, 15, 16, 1.25, n ? '#f2b81c' : '#7b8297', !n); if (n) A.coracao(c, 15, 16, .62, '#e2483c'); k.extraT.textContent = `${n}/1`; k.extra.title = n ? 'Sininho inteiro: a próxima queda não custa nada' : 'Sininho quebrado: a Irmã Bento conserta, no templo'; k.extra.classList.toggle('gasta', !n); }); this.poe('p', j.pratas, n => { k.pratas.textContent = `${n} pratas`; });
     this.poe('fr', Math.ceil(j.fraco), n => { k.fraco.hidden = !n; k.fraco.textContent = `Fraco ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; });
+    if (k.modo.textContent !== j.modoAtaque) k.modo.textContent = j.modoAtaque;
     this.barra(); const fome = Math.ceil(j.fome / 5) * 5; this.poe('fo', fome, n => { k.fome.textContent = n ? `Pão ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : 'Com fome'; k.fome.title = 'Com fome, vida e mana voltam 4 vezes mais devagar'; k.fome.classList.toggle('ruim', !n); });
     if (j.voc === 'mata') { const n = w.flechas(); this.poe('fl', n, () => { k.flechas.lastChild.textContent = n; k.flechas.classList.toggle('ruim', n <= 25); }); }
     const u = w.aoAlcance(); this.app.perto = u; const rot = u ? (u.tipo === 'n' ? 'FALAR|' + VE.NPCS[u.kind].nome : (u.rotulo || 'USAR') + '|' + (u.nome || '')) : ''; this.poe('u', rot, s => { k.usar.hidden = !s; if (s) { const [a, b] = s.split('|'); k.usar.replaceChildren(a, h('small', {}, b)); } });
@@ -3012,8 +3074,8 @@ class Interface {
     return [P.tem && on && !P.com(n) && (!P.l.length || P.lider) && but('Convidar para a party', () => P.manda('parConvida', n), 'forte', { 'data-acao': 'convidar' }), P.com(n) && P.lider && but('Tirar da party', () => P.manda('parTira', n), 'perigo', { 'data-acao': 'tirar' }), but(amigo ? 'Tirar dos amigos' : 'Adicionar amigo', () => this.cmd({ tipo: 'amigo', nome: n, tira: amigo }), amigo ? '' : 'verde', { 'data-acao': 'amigo' })].filter(Boolean);
   }
   pintaJogador() {
-    const n = this.jogN, q = this.k.jog; if (!n) return; const e = VE.presenca.outros.get(n), P = VE.party, p = P.l.find(z => z.n === n), r = this.app.rede; if (this.trava || (!e && !p)) return void this.fechaJogador(); const voc = VE.VOCACOES[e ? e.voc : p.voc], nv = e ? e.nivel : p.nv, eq = e ? Object.values(e.equip).map(i => i.id) : [], mudo = !!r && r.mudos.has(n);
-    this.poe('jog', JSON.stringify([n, nv, voc && voc.nome, eq, p, P.l.length, P.lider, this.ehAmigo(n), mudo]), () => { q.hidden = false; q.replaceChildren(but('✕', () => this.fechaJogador(), 'fechar', { 'aria-label': 'Fechar' }), h('strong', {}, n), h('div', {}, voc ? `${voc.nome} · nível ${nv}` : p.on ? 'Conectado' : 'Sem conexão'), p && h('small', {}, (P.l[0].n === n ? 'Líder da sua party' : 'Na sua party') + (p.vm ? ` · vida ${p.v}/${p.vm}` : '') + (p.m && p.m !== this.w.jog.mapa ? ` · em ${VE.MAPAS[p.m].nome}` : '')) || '', h('div', { cls: 'veste' }, eq.map(id => { const i = icone(id); i.title = I[id].nome; return i; })), h('div', { cls: 'bots' }, this.acoesDe(n), n !== P.eu() && r && but(mudo ? 'Ouvir no chat' : 'Silenciar', () => { mudo ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); this.pintaJogador(); }, '', { 'data-acao': 'mudo' }))); });
+    const n = this.jogN, q = this.k.jog; if (!n) return; const e = VE.presenca.outros.get(n), P = VE.party, p = P.l.find(z => z.n === n), r = this.app.rede; if (this.trava || (!e && !p)) return void this.fechaJogador(); const voc = VE.VOCACOES[e ? e.voc : p.voc], nv = e ? e.nivel : p.nv, mudo = !!r && r.mudos.has(n);
+    this.poe('jog', JSON.stringify([n, nv, voc && voc.nome, p, P.l.length, P.lider, this.ehAmigo(n), mudo]), () => { q.hidden = false; q.replaceChildren(but('✕', () => this.fechaJogador(), 'fechar', { 'aria-label': 'Fechar' }), h('strong', {}, n), h('div', {}, voc ? `${voc.nome} · nível ${nv}` : p.on ? 'Conectado' : 'Sem conexão'), p && h('small', {}, (P.l[0].n === n ? 'Líder da sua party' : 'Na sua party') + (p.vm ? ` · vida ${p.v}/${p.vm}` : '') + (p.m && p.m !== this.w.jog.mapa ? ` · em ${VE.MAPAS[p.m].nome}` : '')) || '', h('div', { cls: 'bots' }, this.acoesDe(n), n !== P.eu() && r && but(mudo ? 'Ouvir no chat' : 'Silenciar', () => { mudo ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); this.pintaJogador(); }, '', { 'data-acao': 'mudo' }))); });
   }
   // quem está comigo: nome e vida, ao lado do meu quadro
   partyMudou(soVida) {
@@ -3324,7 +3386,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '18 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '19 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
