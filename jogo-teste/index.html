@@ -1551,11 +1551,13 @@ class Mundo {
   barraPassagem(o, j) {
     return (o.precisa && !j.abriu[o.precisa]) || (o.portal[0] === 'fundo' && !this.vipAtivo?.()) || (o.nivel > j.nivel && !(j.perdida && j.perdida.mapa === o.portal[0]));
   }
-  // o próximo ponto da rota, indo e voltando: 1, 2, 3, 2, 1…
+  // o próximo ponto da rota. Fechou onde começou: dá voltas. Não fechou: volta pelo mesmo caminho
   avancarRota(a) {
     a.falhas = 0;
-    if (a.rota.length < 2) return;
-    if (a.i + a.sentido < 0 || a.i + a.sentido >= a.rota.length) a.sentido = -a.sentido;
+    const n = a.rota.length; if (n < 2) return;
+    const p = a.rota[0], u = a.rota[n - 1];
+    if (p.mapa === u.mapa && cheb(p.x, p.y, u.x, u.y) <= 8) { a.i = (a.i + 1) % n; return; }
+    if (a.i + a.sentido < 0 || a.i + a.sentido >= n) a.sentido = -a.sentido;
     a.i += a.sentido;
   }
   seguirRota(a, j, L) {
@@ -3076,9 +3078,9 @@ class Interface {
     k.magias = v.hab.map((d, i) => { const q = { u: h('u'), em: h('em') }; q.b = ap('h' + i, 'magia', () => this.magia(i), tela(40, 40, c => { c.translate(20, 20); ICHAB[d.id](c); }), q.u, q.em, h('small', {}, d.custo), h('span', { cls: 'tecla' }, VE.TECLAS_MAGIA[i].toUpperCase())); q.b.setAttribute('aria-label', `${d.nome}: ${d.custo} de mana`); q.b.title = `${d.nome} (${VE.TECLAS_MAGIA[i].toUpperCase()}): ${d.texto}. ${d.custo} de mana`; return q; });
     const bater = ap('bater', '', () => this.cmd({ tipo: 'alvoProximo', trocar: 1 }), tela(50, 50, c => { c.translate(25, 28); c.strokeStyle = '#fff'; c.lineWidth = 3.4; c.beginPath(); c.arc(0, -3, 13, 0, 7); for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { c.moveTo(a * 8, b * 8 - 3); c.lineTo(a * 19, b * 19 - 3); } c.stroke(); }), h('b', {}, 'ALVO'), h('span', { cls: 'tecla' }, 'Espaço')); bater.setAttribute('aria-label', 'Escolher alvo e atacar');
     k.usar = h('button', { type: 'button', id: 'usar', hidden: true, on: { click: () => this.app.usarPerto(), pointerdown: e => { if (e.pointerType === 'touch') { VE.som.iniciar(); this.app.usarPerto(); } } } }); k.rec = h('div', { id: 'recados', role: 'status' }); k.let = h('div', { id: 'letreiro' }); k.pegos = h('div', { id: 'pegos', role: 'log', 'aria-label': 'Itens pegos' }); k.insp = h('div', { id: 'inspeciona', hidden: true }); k.chI = h('i'); k.fome = h('span', { cls: 'c' }); k.flechas = h('span', { cls: 'c', hidden: w.jog.voc !== 'mata' }, tela(20, 20, c => { c.translate(10, 10); c.scale(.5, .5); A.icone(c, 'flecha'); }), h('b')); k.fraco = h('span', { cls: 'c fraco', hidden: true, title: 'Você caiu sem o sininho: bate menos e recupera vida e mana mais devagar' }); k.modo = but(w.jog.modoAtaque, () => this.cmd({ tipo: 'modoAtaque' }), 'c', { id: 'modo-ataque', title: 'Mudar movimento ao atacar' });
-    k.auto = but('Auto Hunt', () => this.app.gravando ? this.app.marcarPonto() : w.auto ? w.pararAuto() : this.painelAuto(), 'c', { id: 'auto-hunt' });
-    k.fimRota = but('Fim da rota', () => { const g = this.app.gravando; if (!g) return; this.app.marcarPonto(); this.app.guardaRota(g); this.app.gravando = null; this.painelAuto(); }, 'c', { id: 'rota-fim', hidden: true });
-    k.cond = h('div', { id: 'cond' }, k.modo, k.auto, k.fimRota, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
+    k.auto = but('Auto Hunt', () => this.app.gravando ? this.fimMarcacao() : w.auto ? w.pararAuto() : this.painelAuto(), 'c', { id: 'auto-hunt' });
+
+    k.cond = h('div', { id: 'cond' }, k.modo, k.auto, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
     k.dir = h('div', { id: 'zona', cls: 'toca' }, h('div', { id: 'direcional' }, h('i'))); el.append(k.dir, est, k.extra, k.cond, k.missao, canto, h('div', { id: 'barra' }, k.barra.map(q => q.b)), h('div', { id: 'acoes' }, k.magias.map(q => q.b), bater), k.usar, k.ficha, k.faixa, this.montarChat() || '', k.party = h('div', { id: 'party', hidden: true }), k.convite = h('div', { id: 'convite', role: 'alert', hidden: true }), k.jog = h('div', { id: 'jogador', role: 'dialog', hidden: true }), k.pegos, k.insp, k.rec, k.chefe, k.let); this.app.entrada.direcional(k.dir); this.miniId = null; this.bases = {}; this.cache = {}; el.classList.remove('com-ficha'); this.partyMudou();
   }
   pocao(i) { const w = this.w; if (i === 1) return this.cmd({ tipo: 'consumir', id: 'cha' }); const f = w.vidaMax() - w.jog.vida; const id = w.conta_('caldao') && (f > 70 || !w.conta_('caldo')) ? 'caldao' : 'caldo'; this.cmd({ tipo: 'consumir', id }); }
@@ -3113,8 +3115,7 @@ class Interface {
     this.poe('e', j.vidaExtra, n => { const c = k.extraC.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 30, 30); A.sino(c, 15, 16, 1.25, n ? '#f2b81c' : '#7b8297', !n); if (n) A.coracao(c, 15, 16, .62, '#e2483c'); k.extraT.textContent = `${n}/1`; k.extra.title = n ? 'Sininho inteiro: a próxima queda não custa nada' : 'Sininho quebrado: a Irmã Bento conserta, no templo'; k.extra.classList.toggle('gasta', !n); }); this.poe('p', j.pratas, n => { k.pratas.textContent = `${n} pratas`; });
     this.poe('fr', Math.ceil(j.fraco), n => { k.fraco.hidden = !n; k.fraco.textContent = `Fraco ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; });
     const a = w.auto;
-    const g = this.app.gravando; this.poe('rota', !!g, v => { k.fimRota.hidden = !v; });
-    this.poe('auto', g ? `Marcar ponto (${g.length})` : !a ? 'Auto Hunt' : a.ativo ? 'Parar ' + this.tempoAuto(a.saldo - performance.now()) : 'Cancelar…', txt => {
+    const g = this.app.gravando; this.poe('auto', g ? 'Parar marcação' : !a ? 'Auto Hunt' : a.ativo ? 'Parar ' + this.tempoAuto(a.saldo - performance.now()) : 'Cancelar…', txt => {
       k.auto.textContent = txt;
       k.auto.setAttribute('aria-pressed', String(!!a));
     });
@@ -3136,7 +3137,7 @@ class Interface {
     if (grande && z >= 9) for (const p of m.predios) if (p.nome && viu(p.x + (p.w >> 1), p.y + p.h - 1)) nome(p.nome, p.x + p.w / 2 - .5, p.y + p.h / 2, '#ffe9b0');
     const vai = id === j.mapa && j.caminho && j.caminho[j.caminho.length - 1]; if (vai) { c.strokeStyle = '#ffd24a'; c.lineWidth = 2.5; c.beginPath(); c.arc(ox + (vai[0] + .5) * z, oy + (vai[1] + .5) * z, 6 * k, 0, 7); c.stroke(); }
     const rt = this.app.gravando || w.auto?.rota;
-    if (rt) rt.forEach((p, i) => { if (p.mapa !== id) return; pt(p.x, p.y, 4.5 * k, '#ffd24a'); if (grande) nome(String(i + 1), p.x, p.y, '#ffd24a'); });
+    if (rt) rt.forEach((p, i) => { if (p.mapa !== id) return; pt(p.x, p.y, (i ? 2.5 : 4.5) * k, '#ffd24a'); if (grande && !i) nome('Início', p.x, p.y, '#ffd24a'); });
     if (j.perdida && j.perdida.mapa === id) { pt(j.perdida.x, j.perdida.y, 5.5 * k, '#ff9d3c'); if (grande) nome('Sua bolsa', j.perdida.x, j.perdida.y, '#ffc58a'); } if (id === j.mapa && id === VE.presenca.la) for (const e of VE.presenca.outros.values()) { pt(e.ax, e.ay, 4.5 * k, '#ffb3f0'); if (grande && z >= 9) nome(e.n, e.ax, e.ay, '#ffd6f7'); } if (id === j.mapa) pt(j.x, j.y, 5.5 * k, '#fff');
   }
   minimapa() {
@@ -3238,6 +3239,28 @@ class Interface {
     const s = Math.max(0, Math.ceil(ms / 1000));
     return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2,'0')).join(':');
   }
+  ligarAuto(rota) {
+    const w = this.w, j = w.jog, n = VE.nuvem;
+    j.alvo = j.caminho = j.guarda = j.meta = j.rumo = null;
+    w.auto = { ...w.opcoesAuto, conta:n.sess.conta, x:j.x, y:j.y, mapa:j.mapa, ate:0, proxima:0 };
+    if (!rota) return;
+    // começa pelo ponto mais perto, neste andar
+    let i = 0, menor = 1e9;
+    rota.forEach((p, q) => { const d = p.mapa === j.mapa ? Math.max(Math.abs(p.x - j.x), Math.abs(p.y - j.y)) : 1e6; if (d <= menor) { menor = d; i = q; } });
+    Object.assign(w.auto, { rota, i, sentido: 1, falhas: 0 });
+  }
+  // parou de marcar: guarda o percurso e já sai caçando por ele
+  fimMarcacao() {
+    this.app.gravarTrajeto(true);
+    const g = this.app.gravando, w = this.w, j = w.jog; this.app.gravando = null;
+    if (!g || g.length < 2) return w.aviso('Percurso curto demais. Marque de novo andando mais.');
+    this.app.guardaRota(g);
+    if (!VE.nuvem.dentro || !navigator.onLine || j.fase !== 'vivo') { w.aviso('Rota salva. Entre na conta para caçar por ela.'); return this.painelAuto(); }
+    w.opcoesAuto ||= { vida: 50, mana: 30, raio: 6, habs: [] };
+    j.querDir = null;
+    this.ligarAuto(g);
+    w.aviso('Rota salva. Auto Hunt ligado no percurso.', 'verde');
+  }
   async painelAuto() {
     const w = this.w, j = w.jog, n = VE.nuvem;
     const cfg = w.opcoesAuto || { vida: 50, mana: 30, raio: 12, habs: [] };
@@ -3249,35 +3272,30 @@ class Interface {
     const saldo = h('p', {role:'status'}, 'Consultando saldo…');
     const rota = this.app.lerRota(), usar = h('input',{type:'checkbox',id:'usar-rota',checked:rota.length > 1});
     usar.disabled = rota.length < 2;
-    const marcar = but('Marcar rota', () => {
-      w.pararAuto(); this.app.gravando = []; this.app.gravandoEm = w; this.fechar(); this.app.marcarPonto();
-      w.aviso('Ande normalmente, pelas escadas também. Toque em Marcar ponto e, no fim, em Fim da rota.', 'verde');
+    const lido = () => ({ vida:+vida.value, mana:+mana.value, raio:+raio.value, habs:habs.flatMap((e,i) => e.checked ? [i] : []) });
+    const marcar = but('Iniciar marcação', () => {
+      w.pararAuto(); w.opcoesAuto = lido(); j.modoAtaque = modo.value;
+      this.app.gravando = []; this.app.gravandoEm = w; this.app.passoAntes = null; this.app.rotaCheia = false;
+      this.fechar(); this.app.gravarTrajeto();
+      w.aviso('Gravando. Ande pelo percurso, pelas escadas também, e toque em Parar marcação.', 'verde');
     }, '', { id: 'marcar-rota' });
     const ligar = but('Ligar Auto Hunt', () => {
       if (!n.dentro || !navigator.onLine || w !== this.w || j.fase !== 'vivo') return;
       if (j.querDir || w.andando(j)) { saldo.textContent = 'Pare de andar para ligar.'; return; }
-      w.opcoesAuto = { vida:+vida.value, mana:+mana.value, raio:+raio.value, habs:habs.flatMap((e,i) => e.checked ? [i] : []) };
-      j.modoAtaque = modo.value;
-      j.alvo = j.caminho = j.guarda = j.meta = j.rumo = null;
-      w.auto = { ...w.opcoesAuto, conta:n.sess.conta, x:j.x, y:j.y, mapa:j.mapa, ate:0, proxima:0 };
-      if (usar.checked) {
-        // começa pelo ponto mais perto, neste andar
-        let i = 0, menor = 1e9;
-        rota.forEach((p, q) => { const d = p.mapa === j.mapa ? Math.max(Math.abs(p.x - j.x), Math.abs(p.y - j.y)) : 1e6; if (d < menor) { menor = d; i = q; } });
-        Object.assign(w.auto, { rota, i, sentido: 1, falhas: 0 });
-      }
+      w.opcoesAuto = lido(); j.modoAtaque = modo.value;
+      this.ligarAuto(usar.checked && rota);
       this.fechar();
     });
     ligar.disabled = true;
     const campo = (nome, el) => h('label', {}, nome, el);
     this.abrir('auto', this.painel('Auto Hunt', '2 h por dia • 6 h com VIP', h('div',{id:'auto-opcoes'},
       saldo,
-      h('p',{}, rota.length > 1 ? `Rota salva: ${rota.length} pontos.` : 'Sem rota: ele fica em volta de onde você ligar.'),
+      h('p',{}, rota.length > 1 ? 'Há um percurso gravado.' : 'Sem rota: ele fica em volta de onde você ligar.'),
       campo('Seguir a rota',usar), marcar, rota.length > 0 && but('Apagar rota', () => { this.app.guardaRota([]); this.painelAuto(); }),
       campo('Poção de vida (%)',vida), campo('Poção de mana (%)',mana),
       campo('Movimento',modo), campo('Raio em casas',raio),
       w.voc().hab.map((d,i) => campo(d.nome,habs[i])),
-      h('p',{},'Sem rota, ele vai atrás dos bichos dentro do raio. Com rota, percorre os pontos indo e voltando e luta com quem aparecer no raio. Usa poções da mochila. Andar ou ocultar o jogo desliga. O tempo é reservado em blocos de até 10 s.'),
+      h('p',{},'Sem rota, ele vai atrás dos bichos dentro do raio. Com rota, repete o percurso gravado (em volta, se terminar perto do começo; senão, indo e voltando) e luta com quem aparecer no raio. Usa poções da mochila. Andar ou ocultar o jogo desliga. O tempo é reservado em blocos de até 10 s.'),
       ligar, but('Ver VIP', () => this.vip()))));
     try {
       if (!n.dentro || !navigator.onLine) throw Error();
@@ -3571,7 +3589,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20.2 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20.3 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
@@ -3649,17 +3667,25 @@ const app = VE.app = {
   chaveRota() { return 'vidaextra-rota-' + (VE.nuvem.sess?.conta || ''); },
   lerRota() { try { const r = JSON.parse(localStorage.getItem(this.chaveRota())); return Array.isArray(r) ? r.filter(p => p && VE.MAPAS[p.mapa]) : []; } catch { return []; } },
   guardaRota(r) { try { localStorage.setItem(this.chaveRota(), JSON.stringify(r)); } catch { } },
-  marcarPonto(mudouMapa) {
+  // enquanto marca, o trajeto é gravado sozinho: um ponto a cada 4 casas e em cada mudança de andar
+  gravarTrajeto(fecha) {
     const g = this.gravando, j = this.mundo?.jog; if (!g || !j) return;
-    const u = g[g.length - 1];
-    if (u && u.mapa === j.mapa && u.x === j.x && u.y === j.y) return;
-    if (g.length >= 60) { if (!mudouMapa) this.mundo.aviso('A rota já tem 60 pontos.'); return; }
-    g.push({ mapa: j.mapa, x: j.x, y: j.y });
-    this.mundo.aviso(`Ponto ${g.length} marcado.`, 'verde');
+    const aqui = { mapa: j.mapa, x: j.x, y: j.y }, u = g[g.length - 1], antes = this.passoAntes;
+    const longe = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    this.passoAntes = aqui;
+    if (u && u.mapa === aqui.mapa && longe(u, aqui) < (fecha ? 1 : 4)) return;
+    if (g.length >= 300) { if (!this.rotaCheia) { this.rotaCheia = true; this.mundo.aviso('Rota no tamanho máximo. Toque em Parar marcação.'); } return; }
+    // mudou de andar: guarda também a última casa antes da passagem, para voltar pela mesma
+    if (u && u.mapa !== aqui.mapa && antes?.mapa === u.mapa && longe(u, antes) > 0) g.push(antes);
+    g.push(aqui);
   },
   passoAuto(w) {
     const a = w.auto, j = w.jog, n = VE.nuvem;
-    // gravando: ao mudar de andar, marca sozinho o ponto de chegada
+    if (this.gravando) {
+      if (this.gravandoEm !== w) this.gravando = null;
+      else if (j.fase !== 'vivo') { this.gravando = null; w.aviso('Marcação cancelada.'); }
+      else this.gravarTrajeto();
+    }
     if (this.gravando) { if (this.gravandoEm !== w) this.gravando = null; else if (this.gravando.at(-1)?.mapa !== j.mapa) this.marcarPonto(true); }
     if (!a) return;
     if (document.hidden || j.fase !== 'vivo' || j.mapa !== a.mapa || !n.dentro || n.sess.conta !== a.conta || !navigator.onLine)
