@@ -1505,7 +1505,7 @@ class Mundo {
     if (this.t < a.proxima) return;
     a.proxima = this.t + .25;
     if (!m) m = L.ents.filter(valido).sort((b,c) => distancia(b) - distancia(c))[0];
-    if (!m) return;
+    if (!m) return this.rondarAuto(a, j, L);
     this.c_alvo(m, j, L);
     const d = distancia(m);
     for (const i of a.habs) {
@@ -1517,6 +1517,22 @@ class Mundo {
       if (['investida','recuo'].includes(h.id) && (j.modoAtaque === 'Ficar parado' || this.andando(j))) continue;
       this.c_hab({ i }, j, L);
       break;
+    }
+  }
+  // sem bicho à vista: vai até o mais próximo da área; se não houver nenhum, dá uma volta por ela
+  rondarAuto(a, j, L) {
+    if (j.modoAtaque === 'Ficar parado' || this.andando(j) || j.caminho?.length) return;
+    const bichos = L.ents.filter(m => m.tipo === 'm' && !m.d.chefe && m.vida > 0 && this.dentroAuto(m.x, m.y))
+      .sort((b, c) => this.dist(b, j.x, j.y) - this.dist(c, j.x, j.y));
+    for (const m of bichos.slice(0, 4)) {
+      const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= 1 && this.ve(L, x, y, m.x, m.y));
+      if (cam) { j.caminho = cam; return; }
+    }
+    for (let n = 0; n < 8; n++) {
+      const tx = a.x + Math.floor(Math.random() * (a.raio * 2 + 1)) - a.raio, ty = a.y + Math.floor(Math.random() * (a.raio * 2 + 1)) - a.raio;
+      if (cheb(tx, ty, j.x, j.y) < 3) continue;
+      const cam = this.caminho(L, j, (x, y) => x === tx && y === ty);
+      if (cam) { j.caminho = cam; return; }
     }
   }
   passoJogador(L, j, dt) {
@@ -3176,11 +3192,11 @@ class Interface {
   }
   async painelAuto() {
     const w = this.w, j = w.jog, n = VE.nuvem;
-    const cfg = w.opcoesAuto || { vida: 50, mana: 30, raio: 6, habs: [] };
+    const cfg = w.opcoesAuto || { vida: 50, mana: 30, raio: 12, habs: [] };
     const lista = (itens, valor) => h('select', {}, itens.map(x => h('option', { selected: x === valor }, x)));
     const pct = Array.from({length: 19}, (_,i) => 5 + i * 5);
     const vida = lista(pct,cfg.vida), mana = lista([0,...pct],cfg.mana);
-    const modo = lista(w.modosAtaque(),j.modoAtaque), raio = lista([3,6,9],cfg.raio);
+    const modo = lista(w.modosAtaque(),j.modoAtaque), raio = lista([6,12,20],cfg.raio);
     const habs = w.voc().hab.map((d,i) => h('input',{type:'checkbox',checked:cfg.habs.includes(i)}));
     const saldo = h('p', {role:'status'}, 'Consultando saldo…');
     const ligar = but('Ligar Auto Hunt', () => {
@@ -3198,7 +3214,7 @@ class Interface {
       saldo, campo('Poção de vida (%)',vida), campo('Poção de mana (%)',mana),
       campo('Movimento',modo), campo('Raio em casas a partir daqui',raio),
       w.voc().hab.map((d,i) => campo(d.nome,habs[i])),
-      h('p',{},'Usa poções da mochila. Andar ou ocultar o jogo desliga. O tempo é reservado em blocos de até 10 s.'),
+      h('p',{},'Ele anda pela área atrás de bichos (com Ficar parado, só ataca quem chegar perto). Usa poções da mochila. Andar ou ocultar o jogo desliga. O tempo é reservado em blocos de até 10 s.'),
       ligar, but('Ver VIP', () => this.vip()))));
     try {
       if (!n.dentro || !navigator.onLine) throw Error();
@@ -3492,7 +3508,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20.1 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
