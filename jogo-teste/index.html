@@ -198,6 +198,13 @@ body:not(.toque) #camada .doca .painel{left:auto;right:8px;top:172px;width:360px
 .aceite{display:flex;gap:10px;align-items:flex-start;max-width:560px;margin:8px auto;font-size:15px;cursor:pointer}.aceite input{flex:none;width:24px;height:24px;margin:0;accent-color:#ffb938}
 #termos{z-index:5}#termos .texto{max-width:680px;margin:0 auto;font-size:16px;line-height:1.45;user-select:text;-webkit-user-select:text}#termos .texto h3{font:700 17px Fredoka;color:#ffd76a;margin:12px 0 3px}
 #e-estado ~ .bots{margin:0 0 10px}
+
+#cond #auto-hunt{min-height:0;font:700 12px/1 RC;white-space:nowrap;color:#ffd76a}
+#cond #auto-hunt[aria-pressed=true]{background:#146049;color:white}
+#auto-opcoes{display:grid;gap:8px}
+#auto-opcoes label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+#auto-opcoes select{font:inherit;color:#14203a;background:white;border-radius:6px;padding:4px}
+#auto-opcoes input{width:21px;height:21px;margin:0;accent-color:#146049}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -494,6 +501,7 @@ VE.horas = s => { const m = Math.floor(s / 60), h = Math.floor(m / 60), r = m % 
 VE.VIP = { planos: { d7: { dias: 7, centavos: 390 }, d30: { dias: 30, centavos: 990 }, d90: { dias: 90, centavos: 2490 } },
   // o que a tela do VIP e o Mestre Anselmo dizem. Só o que existe no jogo
   beneficios: [
+    ['Auto Hunt', '6 horas por dia por conta com VIP, 2 horas sem VIP. Só com o jogo aberto e conectado. O saldo é reservado em blocos de até 10 segundos e renova à meia-noite de Brasília.'],
     ['Treino com o jogo fechado', 'Até 6 horas por dia, nos bonecos da Sala de Treino. Sem VIP, é 1 hora por dia.'],
     ['Mata Fechada', 'Área de caça para os níveis 12 a 18, a leste da Floresta de Vau.'],
     ['Casa com depósito', 'Compre com 50.000 pratas do jogo e ganhe 200 lugares para guardar itens. Se o VIP vencer, dá para retirar tudo.'],
@@ -516,7 +524,7 @@ VE.DIA = 660; // segundos de um dia inteiro no jogo
 const VE = globalThis.VE = globalThis.VE || {};
 VE.RESPONSAVEL = ''; // DONO: nome (ou empresa), CNPJ/CPF e endereço de quem vende, como a lei pede para venda pela internet. Vazio: a linha não aparece
 VE.TERMOS = {
-  versao: '2026-12-29', data: '29/12/2026',
+  versao: '2026-12-29-v20', data: '29/12/2026',
   termos: [
     ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
     ['Quem vende e contato', () => (VE.RESPONSAVEL ? VE.RESPONSAVEL + '. ' : '') + `Dúvidas, pedidos e reclamações: ${VE.SUPORTE}. Diga o seu usuário do jogo. Nunca mande a sua senha.`],
@@ -878,7 +886,8 @@ class Mundo {
   rnd() { let t = this.rs += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }
   ri(a, b) { return a + Math.floor(this.rnd() * (b - a + 1)); }
   ev(tipo, d = {}) { this.eventos.push({ tipo, ...d }); }
-  depois(s, fn) { this.agenda.push({ t: this.t + s, fn }); }
+  depois(s, fn) { const auto = this.auto;
+    this.agenda.push({ t: this.t + s, fn: auto ? () => { if (this.auto === auto) fn(); } : fn }); }
   get dia() { return Math.floor(this.hora / VE.DIA); }
   // 0 = dia claro, 1 = noite fechada
   get noite() { const f = (this.hora % VE.DIA) / VE.DIA; return f < .56 ? 0 : f < .66 ? (f - .56) / .1 : f < .92 ? 1 : (1 - f) / .08; }
@@ -930,7 +939,7 @@ class Mundo {
       if (rede?.dentro && rede.la === L.id) for (const e of rede.outros.values()) if (e.ax === x && e.ay === y) return e;
     }
     for (const e of L.ents) { if (e === menos) continue; const t = e.tam || 1; if (x >= e.x && x < e.x + t && y >= e.y && y < e.y + t) return e; } const j = this.jog; if (j && j !== menos && j.mapa === L.id && j.x === x && j.y === y) return j; return null; }
-  livre(L, x, y, tam = 1, menos) { for (let b = 0; b < tam; b++) for (let a = 0; a < tam; a++) if (this.solido(L, x + a, y + b) || this.ocupante(L, x + a, y + b, menos)) return false; return true; }
+  livre(L, x, y, tam = 1, menos) { if (this.auto && menos === this.jog && !this.dentroAuto(x, y)) return false; for (let b = 0; b < tam; b++) for (let a = 0; a < tam; a++) if (this.solido(L, x + a, y + b) || this.ocupante(L, x + a, y + b, menos)) return false; return true; }
   livrePerto(L, x, y, tam = 1) { for (let r = 0; r < 5; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r && this.livre(L, x + i, y + j, tam) && !this.portalEm(L, x + i, y + j)) return [x + i, y + j]; return null; }
   portalEm(L, x, y) { return L.mapa.objetos.find(o => o.portal && x >= o.x && x < o.x + o.w && y >= o.y && y < o.y + o.h); }
   dist(e, x, y) { const t = (e.tam || 1) - 1; const dx = x < e.x ? e.x - x : x > e.x + t ? x - e.x - t : 0, dy = y < e.y ? e.y - y : y > e.y + t ? y - e.y - t : 0; return Math.max(dx, dy); }
@@ -948,6 +957,7 @@ class Mundo {
       if (k !== ini && para(x, y)) { const r = []; let c = k; while (c !== ini) { r.push([c % w, Math.floor(c / w)]); c = de.get(c); } return r.reverse(); }
       for (const [dx, dy] of DIRS) {
         const nx = x + dx, ny = y + dy, nk = ny * w + nx; if (de.has(nk)) continue;
+        if (this.auto && e === this.jog && !this.dentroAuto(nx, ny)) continue;
         if ((so && !so(nx, ny)) || !passa(nx, ny)) continue;
         if (dx && dy && (this.solido(L, x + dx, y) || this.solido(L, x, y + dy))) continue;
         if (evitaPortal && this.portalEm(L, nx, ny) && !para(nx, ny)) continue;
@@ -1093,6 +1103,7 @@ class Mundo {
   // ------------------------------------------------------------ comandos
   comando(c) {
     const j = this.jog; if (!j) return;
+    if (this.auto && (['ir','irMapa','usarPerto','alvo','alvoProximo','hab','virar'].includes(c.tipo) || (c.tipo === 'dir' && (c.dx || c.dy)))) this.pararAuto();
     if (c.tipo === 'renascer') { if (j.fase === 'morto') { j.fase = 'vivo'; this.ev('renasceu'); } return; }
     if (j.fase !== 'vivo') return;
     if (!(c.tipo === 'dir' && !c.dx && !c.dy && !c.para)) j.rumo = null; // qualquer comando cancela a ida pelo mapa
@@ -1210,6 +1221,7 @@ class Mundo {
     const g = L.mapa.objetos.find(o => o.tipo === 'grade' && y === o.y && x >= o.x && x < o.x + o.w); if (!g) return; j.empurrou = this.t + 2; if (this.conta_('elo') >= 3) this.usar(g, j, L); else this.aviso(`Grade trancada. Elos Enferrujados: ${this.conta_('elo')} de 3.`);
   }
   atravessar(o) {
+    if (this.auto) return;
     const j = this.jog; if (o.precisa && !j.abriu[o.precisa]) return;
     if (o.portal[0] === 'fundo' && !this.vipAtivo?.()) return this.aviso('Mata Fechada • nível 12 a 18. Entrada só com VIP ativo e conexão ao servidor.');
     // nível mínimo da passagem. Quem caiu lá dentro e perdeu nível ainda pode buscar a bolsa
@@ -1353,6 +1365,7 @@ class Mundo {
   // tatu fechado na bola (golpe marcado no chão): nenhum golpe entra até ele rolar
   fechado(L, m) { return !!m.d.fecha && L.avisos.some(a => a.dono === m.id && this.t >= a.t0 && this.t < a.t1); }
   ferirMonstro(L, m, mult = 1, extra = {}) {
+    if (this.auto && (m.d.chefe || !this.dentroAuto(m.x, m.y) || !this.ve(L, this.jog.x, this.jog.y, m.x, m.y))) return;
     if (m.vida > 0 && this.fechado(L, m)) { this.ev('fechado', { x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2 }); return; }
     if (m.vida <= 0) return; const j = this.jog, crit = this.rnd() < .06; let n = this.ataque() * this.voc().mult * mult * (.65 + this.rnd() * .7) * (crit ? 1.6 : 1) * (j.fraco > 0 ? VE.MORTE.fracoDano : 1) - m.d.def * (.4 + this.rnd() * .5); n = Math.max(1, Math.round(n));
     m.vida -= n; m.bravo = this.t; m.levou = this.t; m.bateu = j; if (j.voc !== 'luz') this.treinar('arma', 1); this.ev('dano', { id: m.id, x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2, n, crit, kind: m.kind, forte: mult > 1.2, morreu: m.vida <= 0 });
@@ -1427,7 +1440,7 @@ class Mundo {
       case 'recuo': {
         let ax = -this.pontoFrente(j)[0], ay = -this.pontoFrente(j)[1]; if (m) { ax = Math.sign(j.x - mx); ay = Math.sign(j.y - my); }
         let x = j.x, y = j.y; for (let k = 0; k < 3; k++) { if (this.livre(L, x + ax, y + ay, 1, j) && !this.portalEm(L, x + ax, y + ay)) { x += ax; y += ay; } else if (ax && ay && this.livre(L, x + ax, y, 1, j)) x += ax; else if (ax && ay && this.livre(L, x, y + ay, 1, j)) y += ay; else break; }
-        const d = j.dir; this.ev('fx', { fx: 'rastro', x: j.x, y: j.y, x2: x, y2: y, cor: '#a6e88f', som: 'zum' }); this.passar(j, x, y, .2); j.pulou = 1; j.dir = d; j.caminho = null; j.persegue = false; if (this.t >= (j.lentoEm || 0)) { j.lentoEm = this.t + VE.LENTO_ESPERA; for (const e of this.emVolta(L, x, y, 5)) { e.lento = this.t + 2.5; if (this.fora(L)) this.caca.lenta(e, 2.5); } } break;
+        const d = j.dir; this.ev('fx', { fx: 'rastro', x: j.x, y: j.y, x2: x, y2: y, cor: '#a6e88f', som: 'zum' }); this.passar(j, x, y, .2); j.pulou = 1; j.dir = d; j.caminho = null; j.persegue = false; if (this.t >= (j.lentoEm || 0)) { j.lentoEm = this.t + VE.LENTO_ESPERA; for (const e of this.emVolta(L, x, y, 5)) { if (this.auto && (e.d.chefe || !this.ve(L,x,y,e.x,e.y))) continue; e.lento = this.t + 2.5; if (this.fora(L)) this.caca.lenta(e, 2.5); } } break;
       }
       case 'chuva': { const x = m.x, y = m.y, r = 1; for (let k = 0; k < 3; k++) this.depois(.15 + k * .4, () => { this.ev('fx', { fx: 'chuva', x, y, r, som: 'flecha' }); for (const e of this.emVolta(L, x, y, r)) this.ferirMonstro(L, e, .75); }); break; }
       case 'fagulha': this.ev('tiro', { x: j.x, y: j.y, x2: mx, y2: my, kind: 'fogao', dur: .28 }); this.depois(.28, () => { this.ev('fx', { fx: 'explosao', x: mx, y: my, r: 1.6, som: 'explosao' }); for (const e of this.emVolta(L, Math.round(mx), Math.round(my), 1)) this.ferirMonstro(L, e, e === m ? 1.45 : .75); }); break;
@@ -1445,6 +1458,7 @@ class Mundo {
       if (j.perdida?.mapa === 'fundo') { [j.perdida.x, j.perdida.y] = [45, 14]; j.perdida.mapa = 'mata'; this.aviso('A bolsa que você perdeu na Mata Fechada está na entrada dela, na Floresta de Vau.', 'ouro'); this.ev('salvar'); }
     }
     if (vivo && j.mapa === 'fundo' && !this.vipAtivo?.()) {
+      this.pararAuto();
       this.atravessar(VE.mapa('fundo').objetos[0]);
       this.aviso('VIP vencido ou conexão perdida. Você voltou à porta da Mata Fechada.');
     }
@@ -1455,6 +1469,55 @@ class Mundo {
     // todos os mapas já abertos: sem ninguém neles, os bichos só voltam para casa e renascem
     for (const id in this.lugares) { const M = this.lugares[id]; if (this.fora(M)) continue; const js = this.noLugar(M); for (const e of [...M.ents]) { if (e.tipo === 'n') { if (js.length) this.passoNpc(M, e); } else if (e.volta || e.caca || js.some(q => this.dist(e, q.x, q.y) < 15)) this.passoMonstro(M, e, js); if (vivo && j.fase !== 'vivo') return; } this.passoPontos(M, js); }
     if (vivo) this.passoAvisos(L, [j]);
+  }
+  pararAuto(motivo) {
+    if (!this.auto) return;
+    this.auto = null;
+    this.jog.alvo = null;
+    this.jog.persegue = false;
+    if (motivo) this.aviso('Auto Hunt desligado. ' + motivo);
+  }
+  dentroAuto(x, y) {
+    const a = this.auto;
+    return !a || (cheb(x, y, a.x, a.y) <= a.raio && !this.portalEm(this.L, x, y));
+  }
+  agirAuto() {
+    const a = this.auto, j = this.jog, L = this.L;
+    if (!a || !a.ativo) return;
+    const pocao = campo => j.bolsa.find(b => {
+      const d = VE.ITENS[b.id];
+      return b.n && d.tipo === 'consumo' && d[campo] && !(d.nivel > j.nivel);
+    });
+    const vida = j.vida * 100 / this.vidaMax();
+    if (vida <= a.vida) {
+      const p = pocao('vida');
+      if (!p) return this.pararAuto('Vida baixa e sem poção de vida.');
+      this.c_consumir(p, j);
+    } else if (j.folego * 100 <= a.mana * this.folegoMax()) {
+      const p = pocao('mana');
+      if (p) this.c_consumir(p, j);
+    }
+    const distancia = m => this.dist(m, j.x, j.y);
+    const valido = m => m.tipo === 'm' && !m.d.chefe && m.vida > 0 && this.dentroAuto(m.x, m.y)
+      && distancia(m) <= 11 && this.ve(L, j.x, j.y, m.x, m.y);
+    let m = L.ents.find(e => e.id === j.alvo && valido(e));
+    if (!m) j.alvo = null;
+    if (this.t < a.proxima) return;
+    a.proxima = this.t + .25;
+    if (!m) m = L.ents.filter(valido).sort((b,c) => distancia(b) - distancia(c))[0];
+    if (!m) return;
+    this.c_alvo(m, j, L);
+    const d = distancia(m);
+    for (const i of a.habs) {
+      const h = this.voc().hab[i];
+      if (!h || h.nivel > j.nivel || h.custo > j.folego || h.flechas > this.flechas()
+          || this.t < Math.max(j.espera[i], j.grupo[h.grupo] || 0)) continue;
+      if (d > ({ badalada: 1, clarao: 2, recuo: 2 }[h.id] || 6)) continue;
+      if (h.id === 'mansa' && vida > 70) continue;
+      if (['investida','recuo'].includes(h.id) && (j.modoAtaque === 'Ficar parado' || this.andando(j))) continue;
+      this.c_hab({ i }, j, L);
+      break;
+    }
   }
   passoJogador(L, j, dt) {
     // vida e mana voltam devagar, dentro ou fora de luta; comida acelera; na cidade, o dobro
@@ -2953,7 +3016,8 @@ class Interface {
     k.magias = v.hab.map((d, i) => { const q = { u: h('u'), em: h('em') }; q.b = ap('h' + i, 'magia', () => this.magia(i), tela(40, 40, c => { c.translate(20, 20); ICHAB[d.id](c); }), q.u, q.em, h('small', {}, d.custo), h('span', { cls: 'tecla' }, VE.TECLAS_MAGIA[i].toUpperCase())); q.b.setAttribute('aria-label', `${d.nome}: ${d.custo} de mana`); q.b.title = `${d.nome} (${VE.TECLAS_MAGIA[i].toUpperCase()}): ${d.texto}. ${d.custo} de mana`; return q; });
     const bater = ap('bater', '', () => this.cmd({ tipo: 'alvoProximo', trocar: 1 }), tela(50, 50, c => { c.translate(25, 28); c.strokeStyle = '#fff'; c.lineWidth = 3.4; c.beginPath(); c.arc(0, -3, 13, 0, 7); for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { c.moveTo(a * 8, b * 8 - 3); c.lineTo(a * 19, b * 19 - 3); } c.stroke(); }), h('b', {}, 'ALVO'), h('span', { cls: 'tecla' }, 'Espaço')); bater.setAttribute('aria-label', 'Escolher alvo e atacar');
     k.usar = h('button', { type: 'button', id: 'usar', hidden: true, on: { click: () => this.app.usarPerto(), pointerdown: e => { if (e.pointerType === 'touch') { VE.som.iniciar(); this.app.usarPerto(); } } } }); k.rec = h('div', { id: 'recados', role: 'status' }); k.let = h('div', { id: 'letreiro' }); k.pegos = h('div', { id: 'pegos', role: 'log', 'aria-label': 'Itens pegos' }); k.insp = h('div', { id: 'inspeciona', hidden: true }); k.chI = h('i'); k.fome = h('span', { cls: 'c' }); k.flechas = h('span', { cls: 'c', hidden: w.jog.voc !== 'mata' }, tela(20, 20, c => { c.translate(10, 10); c.scale(.5, .5); A.icone(c, 'flecha'); }), h('b')); k.fraco = h('span', { cls: 'c fraco', hidden: true, title: 'Você caiu sem o sininho: bate menos e recupera vida e mana mais devagar' }); k.modo = but(w.jog.modoAtaque, () => this.cmd({ tipo: 'modoAtaque' }), 'c', { id: 'modo-ataque', title: 'Mudar movimento ao atacar' });
-    k.cond = h('div', { id: 'cond' }, k.modo, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
+    k.auto = but('Auto Hunt', () => w.auto ? w.pararAuto() : this.painelAuto(), 'c', { id: 'auto-hunt' });
+    k.cond = h('div', { id: 'cond' }, k.modo, k.auto, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
     k.dir = h('div', { id: 'zona', cls: 'toca' }, h('div', { id: 'direcional' }, h('i'))); el.append(k.dir, est, k.extra, k.cond, k.missao, canto, h('div', { id: 'barra' }, k.barra.map(q => q.b)), h('div', { id: 'acoes' }, k.magias.map(q => q.b), bater), k.usar, k.ficha, k.faixa, this.montarChat() || '', k.party = h('div', { id: 'party', hidden: true }), k.convite = h('div', { id: 'convite', role: 'alert', hidden: true }), k.jog = h('div', { id: 'jogador', role: 'dialog', hidden: true }), k.pegos, k.insp, k.rec, k.chefe, k.let); this.app.entrada.direcional(k.dir); this.miniId = null; this.bases = {}; this.cache = {}; el.classList.remove('com-ficha'); this.partyMudou();
   }
   pocao(i) { const w = this.w; if (i === 1) return this.cmd({ tipo: 'consumir', id: 'cha' }); const f = w.vidaMax() - w.jog.vida; const id = w.conta_('caldao') && (f > 70 || !w.conta_('caldo')) ? 'caldao' : 'caldo'; this.cmd({ tipo: 'consumir', id }); }
@@ -2987,6 +3051,11 @@ class Interface {
     this.poe('v', vv + '/' + vm, s => { k.sv.textContent = s; k.iv.style.transform = `scaleX(${vv / vm})`; k.bv.classList.toggle('baixa', vv < vm * .25); }); this.poe('f', Math.floor(j.folego) + '/' + fm, s => { k.sf.textContent = s; k.ifo.style.transform = `scaleX(${j.folego / fm})`; }); this.poe('x', j.xp + ':' + j.nivel, () => { k.ix.style.transform = `scaleX(${j.xp / VE.xpPara(j.nivel)})`; k.nv.textContent = j.nivel; });
     this.poe('e', j.vidaExtra, n => { const c = k.extraC.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 30, 30); A.sino(c, 15, 16, 1.25, n ? '#f2b81c' : '#7b8297', !n); if (n) A.coracao(c, 15, 16, .62, '#e2483c'); k.extraT.textContent = `${n}/1`; k.extra.title = n ? 'Sininho inteiro: a próxima queda não custa nada' : 'Sininho quebrado: a Irmã Bento conserta, no templo'; k.extra.classList.toggle('gasta', !n); }); this.poe('p', j.pratas, n => { k.pratas.textContent = `${n} pratas`; });
     this.poe('fr', Math.ceil(j.fraco), n => { k.fraco.hidden = !n; k.fraco.textContent = `Fraco ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; });
+    const a = w.auto;
+    this.poe('auto', !a ? 'Auto Hunt' : a.ativo ? 'Parar ' + this.tempoAuto(a.saldo - performance.now()) : 'Cancelar…', txt => {
+      k.auto.textContent = txt;
+      k.auto.setAttribute('aria-pressed', String(!!a));
+    });
     if (k.modo.textContent !== j.modoAtaque) k.modo.textContent = j.modoAtaque;
     this.barra(); const fome = Math.ceil(j.fome / 5) * 5; this.poe('fo', fome, n => { k.fome.textContent = n ? `Pão ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : 'Com fome'; k.fome.title = 'Com fome, vida e mana voltam 4 vezes mais devagar'; k.fome.classList.toggle('ruim', !n); });
     if (j.voc === 'mata') { const n = w.flechas(); this.poe('fl', n, () => { k.flechas.lastChild.textContent = n; k.flechas.classList.toggle('ruim', n <= 25); }); }
@@ -3101,6 +3170,43 @@ class Interface {
     this.confirma('Começar o treino?', `O jogo salva e sai. O seu caçador fica treinando ${a} e defesa por até ${VE.horas(resta)}, mesmo com o jogo fechado. ${eh ? 'É o que resta das 6 horas de hoje.' : 'Sem VIP é 1 hora por dia; com VIP, 6 horas.'} Voltar antes dá a parte do tempo que passou. Não dá experiência, pratas nem itens.`, 'Treinar e sair', () => n.treinar());
   }
   // ================================================================ VIP por Pix. Preço, cobrança e liberação são do servidor; aqui só se mostra e se pergunta
+  tempoAuto(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2,'0')).join(':');
+  }
+  async painelAuto() {
+    const w = this.w, j = w.jog, n = VE.nuvem;
+    const cfg = w.opcoesAuto || { vida: 50, mana: 30, raio: 6, habs: [] };
+    const lista = (itens, valor) => h('select', {}, itens.map(x => h('option', { selected: x === valor }, x)));
+    const pct = Array.from({length: 19}, (_,i) => 5 + i * 5);
+    const vida = lista(pct,cfg.vida), mana = lista([0,...pct],cfg.mana);
+    const modo = lista(w.modosAtaque(),j.modoAtaque), raio = lista([3,6,9],cfg.raio);
+    const habs = w.voc().hab.map((d,i) => h('input',{type:'checkbox',checked:cfg.habs.includes(i)}));
+    const saldo = h('p', {role:'status'}, 'Consultando saldo…');
+    const ligar = but('Ligar Auto Hunt', () => {
+      if (!n.dentro || !navigator.onLine || w !== this.w || j.fase !== 'vivo') return;
+      if (j.querDir || w.andando(j)) { saldo.textContent = 'Pare de andar para ligar.'; return; }
+      w.opcoesAuto = { vida:+vida.value, mana:+mana.value, raio:+raio.value, habs:habs.flatMap((e,i) => e.checked ? [i] : []) };
+      j.modoAtaque = modo.value;
+      j.alvo = j.caminho = j.guarda = j.meta = j.rumo = null;
+      w.auto = { ...w.opcoesAuto, conta:n.sess.conta, x:j.x, y:j.y, mapa:j.mapa, ate:0, proxima:0 };
+      this.fechar();
+    });
+    ligar.disabled = true;
+    const campo = (nome, el) => h('label', {}, nome, el);
+    this.abrir('auto', this.painel('Auto Hunt', '2 h por dia • 6 h com VIP', h('div',{id:'auto-opcoes'},
+      saldo, campo('Poção de vida (%)',vida), campo('Poção de mana (%)',mana),
+      campo('Movimento',modo), campo('Raio em casas a partir daqui',raio),
+      w.voc().hab.map((d,i) => campo(d.nome,habs[i])),
+      h('p',{},'Usa poções da mochila. Andar ou ocultar o jogo desliga. O tempo é reservado em blocos de até 10 s.'),
+      ligar, but('Ver VIP', () => this.vip()))));
+    try {
+      if (!n.dentro || !navigator.onLine) throw Error();
+      const d = await n.pede('POST','/api/auto',{ligar:false});
+      saldo.textContent = d.resta ? 'Restam ' + this.tempoAuto(d.resta) + ' hoje.' : 'Limite atingido. Renova à meia-noite de Brasília.';
+      ligar.disabled = !d.resta;
+    } catch { saldo.textContent = 'Entre na conta e conecte-se para caçar.'; }
+  }
   async vip() {
     const n = VE.nuvem, vez = this.vipVez = (this.vipVez || 0) + 1, vale = () => this.aberto === 'vip' && this.vipVez === vez; this.vipD = null; const p = q => h('p', { style: 'font-size:16px;margin-bottom:8px' }, q);
     this.vipPainel('Conferindo…', [p('Um instante.')]); const sem = m => { if (vale()) this.vipPainel('Indisponível agora', [p(m)]); }; if (!n.dentro) return sem(n.ativa ? 'O VIP fica ligado à sua conta online. Entre na conta, na tela inicial, e volte aqui.' : 'O VIP precisa de conta online.');
@@ -3386,13 +3492,13 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '19 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
   iniciar() {
     VE.nuvem.preparar(this); VE.presenca.iniciar(this); this.save = VE.save.carregar(); this.tela = new VE.Tela(document.getElementById('tela')); this.ui = new VE.Interface(this); this.entrada = new Entrada(this); if (matchMedia('(pointer:coarse)').matches) document.body.classList.add('toque'); VE.som.opcoes({ som: this.save.opcoes.som !== false, musica: this.save.opcoes.musica !== false });
-    document.getElementById('assim').onclick = () => document.body.classList.add('assim'); addEventListener('visibilitychange', () => { if (document.hidden) { this.salvar(); VE.som.pausar(true); } else VE.som.pausar(false); }); addEventListener('pagehide', () => this.salvar()); addEventListener('storage', e => { if (e.key === CH_ABA && this.mundo && !minhaAba()) this.outraAba(); }); this.tela.medir(); this.ui.titulo(); VE.nuvem.iniciar(); setInterval(() => { this.escondido(); this.parado(); this.vigiar(); }, 1000); for (const q of ['pointerdown', 'keydown', 'wheel']) addEventListener(q, () => this.agiu(), { capture: true, passive: true }); addEventListener('pointermove', e => { if (e.buttons) this.agiu(); }, { capture: true, passive: true }); this.antes = performance.now(); requestAnimationFrame(t => this.laco(t));
+    document.getElementById('assim').onclick = () => document.body.classList.add('assim'); addEventListener('visibilitychange', () => { if (document.hidden) { this.mundo?.pararAuto(); this.salvar(); VE.som.pausar(true); } else VE.som.pausar(false); }); addEventListener('pagehide', () => this.salvar()); addEventListener('storage', e => { if (e.key === CH_ABA && this.mundo && !minhaAba()) this.outraAba(); }); this.tela.medir(); this.ui.titulo(); VE.nuvem.iniciar(); setInterval(() => { this.escondido(); this.parado(); this.vigiar(); }, 1000); for (const q of ['pointerdown', 'keydown', 'wheel']) addEventListener(q, () => this.agiu(), { capture: true, passive: true }); addEventListener('pointermove', e => { if (e.buttons) this.agiu(); }, { capture: true, passive: true }); this.antes = performance.now(); requestAnimationFrame(t => this.laco(t));
   },
   novoMundo() { const w = this.mundo = new VE.Mundo({ conta: this.save.conta, semente: (Date.now() ^ Math.random() * 1e9) >>> 0, hora: this.save.hora, chao: this.save.chao, limpoEm: this.save.limpoEm, relogio: this.relogio }); w.vipAtivo = () => VE.nuvem.dentro && VE.presenca.v >= 5 && VE.nuvem.vip > this.relogio(); w.vipVencido = () => VE.nuvem.dentro && Number.isFinite(VE.nuvem.vip) && VE.nuvem.vip <= this.relogio(); minhaAba(1); w.aoMorrer = j => { VE.save.anotaMorte(j.pid, j.mortes); this.salvar(); VE.nuvem.morreu(j.pid, j.mortes); }; VE.paredeAtual = this.save.conta.parede; return w; },
   // parado demais e fora de perigo: avisa com contagem, salva e volta ao título. Relógio de verdade, vale com a aba escondida
@@ -3441,7 +3547,42 @@ const app = VE.app = {
   seta(t) { const o = this.objetivo, w = this.mundo; if (!o || o.x == null || w.jog.fase !== 'vivo') return; const T = this.tela, c = T.c, [jx, jy] = w.pos(w.jog, t), dx = o.x - jx, dy = o.y - jy, d = Math.hypot(dx, dy); if (d < 3.2) return; const X = T.ox + (jx + .5) * T.T, Y = T.oy + (jy + .4) * T.T, a = Math.atan2(dy, dx), r = T.T * 1.45 + Math.sin(performance.now() / 180) * 4; c.save(); c.setTransform(T.dpr, 0, 0, T.dpr, 0, 0); c.translate(X + Math.cos(a) * r, Y + Math.sin(a) * r); c.rotate(a); c.beginPath(); c.moveTo(13, 0); c.lineTo(-7, -10); c.lineTo(-2, 0); c.lineTo(-7, 10); c.closePath(); c.fillStyle = '#ffd24a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#141a33'; c.lineJoin = 'round'; c.stroke(); c.restore(); },
   // aba escondida: o navegador não desenha, mas o mundo continua pelo relógio
   escondido() { if (!document.hidden || !this.mundo) return; const t = performance.now(), n = Math.floor(Math.min(60, (t - this.antes) / 1000) / PASSO); this.antes = t; for (let i = 0; i < n && this.mundo; i++) { this.mundo.passo(PASSO); VE.presenca.passo(); this.eventos(); VE.caca.manda(); } if (this.mundo) this.salvar(); },
-  avancar(dt) { const w = this.mundo; this.acumulo += dt; let n = 0; while (this.acumulo >= PASSO && n++ < 6) { w.passo(PASSO); VE.presenca.passo(); this.acumulo -= PASSO; this.eventos(); VE.caca.manda(); if (!this.mundo) { this.acumulo = 0; break; } } if (n >= 6) this.acumulo = 0; },
+  async renovarAuto(w, a) {
+    a.pendente = true;
+    const inicio = performance.now();
+    try {
+      const d = await VE.nuvem.pede('POST', '/api/auto', { ligar: true });
+      if (w !== this.mundo || w.auto !== a) return;
+      if (!d.autorizado || !(d.resta > 0)) {
+        w.pararAuto('Limite diário atingido.');
+        if (!this.ui.aberto) this.ui.painelAuto();
+        return;
+      }
+      a.ate = inicio + d.autorizado;
+      a.renovar = inicio + Math.max(500, d.autorizado - 1800);
+      a.saldo = inicio + d.resta;
+      a.ativo = true;
+    } catch {
+      if (w.auto === a) w.pararAuto('Confira a conexão.');
+    } finally { a.pendente = false; }
+  },
+  passoAuto(w) {
+    const a = w.auto, j = w.jog, n = VE.nuvem;
+    if (!a) return;
+    if (document.hidden || j.fase !== 'vivo' || j.mapa !== a.mapa || !n.dentro || n.sess.conta !== a.conta || !navigator.onLine)
+      return w.pararAuto('Caça interrompida.');
+    const falta = a.ate - performance.now();
+    if (a.ativo && falta <= 0) {
+      if (a.saldo <= a.ate) {
+        w.pararAuto('Limite diário atingido. Veja o VIP no painel Auto Hunt.');
+        if (!this.ui.aberto) this.ui.painelAuto();
+      } else w.pararAuto('Autorização vencida.');
+      return;
+    }
+    if (!a.pendente && (!a.ativo || (a.saldo > a.ate && performance.now() >= a.renovar))) this.renovarAuto(w, a);
+    if (a.ativo) { this.agiu(); w.agirAuto(); }
+  },
+  avancar(dt) { const w = this.mundo; this.acumulo += dt; let n = 0; while (this.acumulo >= PASSO && n++ < 6) { this.passoAuto(w); w.passo(PASSO); VE.presenca.passo(); this.acumulo -= PASSO; this.eventos(); VE.caca.manda(); if (!this.mundo) { this.acumulo = 0; break; } } if (n >= 6) this.acumulo = 0; },
   // nada para o mundo: nem menu, nem loja, nem conversa
   laco(agora) {
     requestAnimationFrame(t => this.laco(t)); const dt = Math.min(.1, Math.max(0, (agora - this.antes) / 1000)); this.antes = agora; const w = this.mundo; if (!w) return;
