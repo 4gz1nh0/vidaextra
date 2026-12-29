@@ -525,7 +525,7 @@ VE.DIA = 660; // segundos de um dia inteiro no jogo
 const VE = globalThis.VE = globalThis.VE || {};
 VE.RESPONSAVEL = ''; // DONO: nome (ou empresa), CNPJ/CPF e endereço de quem vende, como a lei pede para venda pela internet. Vazio: a linha não aparece
 VE.TERMOS = {
-  versao: '2026-12-29-v20', data: '29/12/2026',
+  versao: '2026-12-29-v21', data: '29/12/2026',
   termos: [
     ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
     ['Quem vende e contato', () => (VE.RESPONSAVEL ? VE.RESPONSAVEL + '. ' : '') + `Dúvidas, pedidos e reclamações: ${VE.SUPORTE}. Diga o seu usuário do jogo. Nunca mande a sua senha.`],
@@ -535,16 +535,16 @@ VE.TERMOS = {
     ['Desistência e devolução', () => `Você pode desistir em até 7 dias depois da compra, sem explicar o motivo, e recebe todo o valor de volta. Escreva para ${VE.SUPORTE} com o seu usuário e o dia da compra. A devolução é feita pelo Mercado Pago, para a conta que pagou, e os dias daquela compra saem da conta do jogo. Se você pagou e o VIP não entrou, ou se o VIP parar de funcionar por nossa causa, escreva também: acertamos os dias ou devolvemos.`],
     ['Se o jogo acabar', 'Se o jogo sair do ar de vez, avisamos antes no próprio jogo e devolvemos a parte dos dias de VIP que ainda não passou.'],
     ['Menores de 18 anos', 'Só compre com a autorização do seu responsável. Se um menor comprou sem autorização, o responsável pode pedir a devolução pelo mesmo contato.'],
-    ['Sua conta', 'A conta é de uma pessoa. Guarde a senha e o código de recuperação: quem tem um deles entra no seu lugar. Escolha um usuário que não mostre o seu nome completo.'],
+    ['Sua conta', 'Cada conta é individual e permite até quatro personagens, um ativo por vez. VIP, casa e limites diários de treino e caça automática são compartilhados. A moderação pode expulsar ou banir contas por abuso. Guarde a senha e o código de recuperação: quem tem um deles entra no seu lugar. Escolha um usuário que não mostre o seu nome completo.'],
     ['Regras', 'Não use programa ou save alterado para ganhar vantagem, não ofenda ninguém no chat e não se passe por outra pessoa. O servidor confere o progresso e corta o que passa do possível. Em caso grave a conta pode ser suspensa; se ela tiver VIP pago, explicamos o motivo e tratamos os dias que faltam conforme a lei.'],
     ['Itens do jogo', 'Pratas, itens e níveis só valem dentro do jogo. Não são dinheiro e não são trocados por dinheiro.'],
     ['Mudanças', 'Se estes termos mudarem, a data no alto muda, e uma compra nova pede o seu aceite de novo. Compra já feita segue os termos do dia dela.'],
   ],
   privacidade: [
-    ['O que guardamos', 'O usuário; a senha, embaralhada (nem nós conseguimos ler); o email, se você informar; o progresso do jogo; as compras de VIP (plano, valor, data e o número do pedido no Mercado Pago); a data em que você aceitou os termos; e o código de recuperação, também embaralhado.'],
+    ['O que guardamos', 'O usuário; a senha, embaralhada (nem nós conseguimos ler); o email, se você informar; os nomes, vocações e progresso dos personagens e eventuais bloqueios; as compras de VIP (plano, valor, data e o número do pedido no Mercado Pago); a data em que você aceitou os termos; e o código de recuperação, também embaralhado.'],
     ['O que não pedimos', 'Nome completo, CPF, endereço, telefone e dados de cartão ou de banco. Não há propaganda nem rastreadores no jogo.'],
     ['Para que serve o email', 'Só para confirmar que ele é seu, recuperar a senha e avisar se o email da conta mudar. Ele não aparece para os outros jogadores e não recebe propaganda.'],
-    ['Chat', 'O que você escreve no chat aparece para todos, com o seu usuário. O servidor guarda só as últimas 30 mensagens. O nome, o nível e a posição do caçador aparecem para quem está no jogo.'],
+    ['Chat', 'O que você escreve no chat aparece para todos, com o nome do personagem. O servidor guarda só as últimas 30 mensagens. O nome, o nível e a posição do caçador aparecem para quem está no jogo.'],
     ['Endereço de internet (IP)', 'Usado, embaralhado, só para limitar tentativas de senha, cadastros e envios repetidos. Some sozinho em até um dia. A Cloudflare, que hospeda o jogo, também o vê para entregar as páginas e proteger o servidor.'],
     ['Quem participa', 'Cloudflare: hospeda o jogo e o banco de dados. Google: envia os emails de confirmação e de recuperação. Mercado Pago: processa o Pix e segue a política dele; de nós, recebe só o valor e um código sem o seu nome. O seu banco e o Mercado Pago sabem quem pagou; o jogo não guarda esse dado. Essas empresas podem usar computadores fora do Brasil. Não vendemos dados.'],
     ['No seu aparelho', 'O navegador guarda a sua entrada na conta, uma cópia do progresso e as suas opções. Apagar os dados do site no navegador apaga isso.'],
@@ -1981,7 +1981,7 @@ VE.caca = {
     if (d.chefe) { const s = d.chefe; w.aviso(`O Papo-de-Ferro já caiu. Outro sobe em ${s > 90 ? Math.ceil(s / 60) + ' minutos' : s + ' segundos'}.`); }
   },
   acha(L, id) { return L.ents.find(m => m.rid === id); },
-  eu() { return VE.nuvem.sess && VE.nuvem.sess.usuario; },
+  eu() { return VE.nuvem.sess && (VE.nuvem.sess.nome || VE.nuvem.sess.usuario); },
   cria(w, L, [id, i, x, y, vida, presa, furia], nasceu) {
     const os = VE.MAPAS[L.id].indicesOriginais, p = L.pontos[os ? os.indexOf(i) : i]; if (!p) return; if (p.vivo) w.sumir(L, p.vivo, 0); const m = w.criar(L, p, x, y); Object.assign(m, { id: BASE + id, rid: id, vida, furia: !!furia, nasceu, pend: [] }); this.persegue(w, m, presa); return m;
   },
@@ -2057,7 +2057,7 @@ const VE = globalThis.VE;
 VE.party = {
   l: [], convite: null, dito: '', em: 0, // l: [{ n, on, m, nv, voc, v, vm }], o primeiro é o líder; convite: { n, ate }
   get tem() { return VE.presenca.v > 3; }, // servidor que conhece party
-  eu() { return VE.nuvem.sess && VE.nuvem.sess.usuario; }, get lider() { return !!this.l.length && this.l[0].n === this.eu(); }, com(n) { return this.l.some(q => q.n === n); },
+  eu() { return VE.nuvem.sess && (VE.nuvem.sess.nome || VE.nuvem.sess.usuario); }, get lider() { return !!this.l.length && this.l[0].n === this.eu(); }, com(n) { return this.l.some(q => q.n === n); },
   manda(t, n) { if (!this.tem || !VE.presenca.manda({ t, ...(n ? { n } : {}) })) VE.app.ui.recado('Party só com conexão. Tente de novo daqui a pouco.'); },
   poe(l) { const antes = this.l.length; this.l = l; if (l.length && !antes) this.dito = ''; const ui = VE.app && VE.app.ui; if (ui) ui.partyMudou(); },
   chegou(d) {
@@ -2076,7 +2076,7 @@ VE.party = {
 <script>
 // VIDA EXTRA, o jogo — conta, save na nuvem, hora do servidor e chat. Sem endereço em config.js, nada disto liga.
 // Com servidor no ar, jogar exige conta (porta). Sem internet ninguém fica trancado: joga no aparelho, e a conta criada depois leva o caçador junto.
-// Existe UM save por conta, o que está no servidor. O que foi jogado sem internet sobe se for do mesmo caçador e mais novo; senão vale o do servidor.
+// Existe um save por personagem, o que está no servidor. O que foi jogado sem internet sobe se for do mesmo caçador e mais novo; senão vale o do servidor.
 (() => {
 const VE = globalThis.VE, URL_ = (VE.SERVIDOR || '').replace(/\/+$/, ''), CH_SESSAO = 'vidaextra_sessao', CH_VISITA = 'vidaextra_visita', CH_FILA = 'vidaextra_fila_mortes', CH_AVISO = 'vidaextra_aviso_reserva';
 const ls = { ler(k) { try { return localStorage.getItem(k); } catch { return null; } }, por(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
@@ -2086,13 +2086,35 @@ class Falha extends Error { constructor(st, d) { super(d.msg || 'Sem conexão co
 
 VE.nuvem = {
   ativa: !!URL_, email: false, sess: null, estado: '', buscando: false, esperandoHora: !!URL_, ger: 0, ultima: 0, tentar: 0, temProgresso,
+  get chave() { return this.sess?.p || this.sess?.conta; },
+  get gm() { return this.chave==='gm'; },
+  async trocar(d) {
+    if (this.trocando) return;
+    this.trocando=true;
+    try {
+      await this.quieto();
+      if (this.sinc) await this.sinc.p;
+      if (!this.gm && !this.inativo && this.marca().sujo) {
+        await this.subir();
+        if (this.marca().sujo) throw Error('Salve na nuvem antes de trocar.');
+      }
+      const q=await this.pede('POST','/api/personagens',d);
+      this.desliga();
+      this.sess.p=q.id;
+      delete this.sess.nome;
+      delete this.sess.voc;
+      delete this.sess.treino;
+      this.guardaSessao();
+      location.reload();
+    } finally { this.trocando=false; }
+  },
   get dentro() { return !!(this.sess && this.sess.token); }, servidor: '', // '' ainda não sei | 'sim' respondeu | 'nao' fora de alcance
   // o que a tela inicial exige: '' pode jogar | 'espera' procurando o servidor | 'conta' criar ou entrar
   porta() { return !URL_ || this.dentro || this.servidor === 'nao' ? '' : this.servidor ? 'conta' : 'espera'; },
   alcance(v) { if (this.servidor !== v) { this.servidor = v; this.redesenha(); } },
   procura() { if (this.procurando) return this.procurou; this.procurando = true; return this.procurou = this.pede('GET', '/api/hora').then(d => { this.email = !!d.email; this.alcance('sim'); this.redesenha(); }).catch(() => { }).finally(() => { this.procurando = false; this.esperandoHora = false; }); },
   // chamado antes de ler o save: escolhe a vaga (visita ou conta)
-  preparar(app) { this.app = app; if (!URL_) return; try { this.sess = JSON.parse(ls.ler(CH_SESSAO)); } catch { } if (!this.sess || !this.sess.conta) this.sess = null; VE.save.vaga(this.sess ? this.sess.conta : ''); if (this.dentro) this.buscando = true; else if (this.sess) this.estado = 'vencida'; },
+  preparar(app) { this.app = app; if (!URL_) return; try { this.sess = JSON.parse(ls.ler(CH_SESSAO)); } catch { } if (!this.sess || !this.sess.conta) this.sess = null; VE.save.vaga(this.sess ? this.chave : ''); if (this.dentro) this.buscando = true; else if (this.sess) this.estado = 'vencida'; },
   async iniciar() {
     if (!URL_) return; setInterval(() => this.tique(), 2000); addEventListener('online', () => { this.procura(); this.tentar = Date.now(); this.morteEm = 0; this.tique(); }); addEventListener('pagehide', () => this.despedir()); addEventListener('visibilitychange', () => { if (document.hidden) this.despedir(); else if (this.dentro && !this.ws) this.conectar(); });
     const fim = () => { if (this.buscando) { this.buscando = false; this.redesenha(); } }; setTimeout(fim, 7000); setTimeout(() => { this.esperandoHora = false; if (!this.servidor) this.alcance('nao'); }, 5000); setInterval(() => { if (this.servidor === 'nao' && !document.hidden) this.procura(); }, 20000);
@@ -2107,17 +2129,17 @@ VE.nuvem = {
   muda(e) { if (this.estado !== e) { this.estado = e; this.redesenha(); } },
   async pede(m, rota, corpo, op = {}) {
     let r, d = {}; const t0 = Date.now(), c = new AbortController(), tm = setTimeout(() => c.abort(), 15000);
-    try { r = await fetch(URL_ + rota, { method: m, signal: op.keepalive ? undefined : c.signal, keepalive: !!op.keepalive, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(this.dentro ? { authorization: 'Bearer ' + this.sess.token } : {}) }, body: corpo && (op.pronto || JSON.stringify(corpo)) }); d = await r.json(); } catch { if (!r || r.ok) { if (!op.keepalive) this.alcance('nao'); throw new Falha(0, {}); } } finally { clearTimeout(tm); } if (!op.keepalive) this.alcance(r.status !== 500 && typeof d.agora === 'number' ? 'sim' : 'nao');
-    const t1 = Date.now(); if (typeof d.agora === 'number' && t1 - t0 < 3000) this.app.difRelogio = Math.round(d.agora - (t0 + t1) / 2); if (!r.ok) { if (d.erro === 'entrar') this.venceu(); throw new Falha(r.status, d); } return d;
+    try { r = await fetch(URL_ + rota + (this.dentro && /^\/api\/(save|morte|treino|auto)/.test(rota) ? '?p='+encodeURIComponent(this.chave) : ''), { method: m, signal: op.keepalive ? undefined : c.signal, keepalive: !!op.keepalive, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(this.dentro ? { authorization: 'Bearer ' + this.sess.token } : {}) }, body: corpo && (op.pronto || JSON.stringify(corpo)) }); d = await r.json(); } catch { if (!r || r.ok) { if (!op.keepalive) this.alcance('nao'); throw new Falha(0, {}); } } finally { clearTimeout(tm); } if (!op.keepalive) this.alcance(r.status !== 500 && typeof d.agora === 'number' ? 'sim' : 'nao');
+    const t1 = Date.now(); if (typeof d.agora === 'number' && t1 - t0 < 3000) this.app.difRelogio = Math.round(d.agora - (t0 + t1) / 2); if (!r.ok) { if (d.erro==='troca' && rota!=='/api/personagens') { this.inativo=true; if(this.app.mundo) this.app.sair(); } if (d.erro === 'entrar') this.venceu(); throw new Falha(r.status, d); } return d;
   },
   guardaSessao() { ls.por(CH_SESSAO, this.sess ? JSON.stringify(this.sess) : null); },
   venceu() { if (!this.sess) return; this.sess.token = null; this.guardaSessao(); this.desliga(); this.muda('vencida'); if (this.app.mundo) this.app.ui.recado('Sua conta saiu. Entre de novo para salvar na nuvem.'); },
 
   // ------------------------------------------------------------ mortes: aviso curto, separado do save, guardado até o servidor confirmar
   fila() { try { return JSON.parse(ls.ler(CH_FILA)) || []; } catch { return []; } },
-  morreu(pid, mortes) { if (!this.sess) return; ls.por(CH_FILA, JSON.stringify([...this.fila().filter(q => q.pid !== pid || q.conta !== this.sess.conta), { conta: this.sess.conta, pid, mortes }].slice(-20))); this.esperaMorte = 0; this.avisaMortes(true); this.tentar = Date.now() + 1500; },
+  morreu(pid, mortes) { if (!this.sess) return; ls.por(CH_FILA, JSON.stringify([...this.fila().filter(q => q.pid !== pid || q.conta !== this.chave), { conta: this.chave, pid, mortes }].slice(-20))); this.esperaMorte = 0; this.avisaMortes(true); this.tentar = Date.now() + 1500; },
   async avisaMortes(ja) {
-    if (!this.dentro || (this.avisando && !ja)) return; const conta = this.sess.conta, l = this.fila().filter(q => q.conta === conta); if (!l.length) return; this.avisando = true;
+    if (!this.dentro || (this.avisando && !ja)) return; const conta = this.chave, l = this.fila().filter(q => q.conta === conta); if (!l.length) return; this.avisando = true;
     try { await this.pede('POST', '/api/morte', { mortes: l.map(({ pid, mortes }) => ({ pid, mortes })) }, { keepalive: true }); ls.por(CH_FILA, JSON.stringify(this.fila().filter(q => q.conta !== conta || !l.some(p => p.pid === q.pid && p.mortes === q.mortes)))); this.esperaMorte = 0; }
     catch { this.esperaMorte = Math.min(60000, (this.esperaMorte || 1500) * 2); this.morteEm = Date.now() + this.esperaMorte; } finally { this.avisando = false; }
   },
@@ -2130,8 +2152,8 @@ VE.nuvem = {
   // o jogo acabou de salvar no aparelho
   mudou() { if (this.sess) { this.marca().sujo = true; this.ger++; } },
   logo() { if (this.dentro) this.tentar = Math.min(this.tentar || Infinity, Math.max(Date.now() + 3000, this.ultima + 20000)); },
-  tique() { if (this.dentro && Date.now() >= (this.morteEm || 0)) this.avisaMortes(); if (!this.dentro || this.buscando || this.estado === 'versao') return; const t = Date.now(); if (this.marca().sujo && (this.tentar ? t >= this.tentar : t - this.ultima > 60000)) this.estado === 'fora' ? this.sincroniza() : this.subir(); },
-  despedir() { this.avisaMortes(true); if (!this.dentro || !this.marca().sujo || this.enviando || this.estado === 'versao' || Date.now() - this.ultima < 2000) return; this.subir({ keepalive: true }); },
+  tique() { if (this.gm || this.trocando) return; if (this.dentro && Date.now() >= (this.morteEm || 0)) this.avisaMortes(); if (!this.dentro || this.buscando || this.estado === 'versao') return; const t = Date.now(); if (this.marca().sujo && (this.tentar ? t >= this.tentar : t - this.ultima > 60000)) this.estado === 'fora' ? this.sincroniza() : this.subir(); },
+  despedir() { if (this.gm || this.trocando) return; this.avisaMortes(true); if (!this.dentro || !this.marca().sujo || this.enviando || this.estado === 'versao' || Date.now() - this.ultima < 2000) return; this.subir({ keepalive: true }); },
   async quieto() { for (let i = 0; this.enviando && i < 80; i++) await new Promise(r => setTimeout(r, 200)); },
   async subir({ base, keepalive } = {}) {
     if (!this.dentro || this.enviando) return false; const n = this.marca(), dono = this.sess.conta, g = this.ger, envio = codigo(); this.envios = (this.envios || 0) + 1; n.envio = envio; this.grava(); const c = { base: base ?? n.rev, envio, dados: this.pacote() }, pronto = JSON.stringify(c); if (keepalive && new Blob([pronto]).size > 60000) keepalive = false; // limite do navegador para envio ao fechar
@@ -2152,16 +2174,25 @@ VE.nuvem = {
   // o aparelho e a conta andaram cada um por si. 'quando' é a hora da última ação do jogador, não a do último save parado
   maisNovo(s, d) { const a = s && s.jogador, b = d && d.jogador; if (!temProgresso(d)) return temProgresso(s); return !!(a && (!b || VE.pidDe(a) === VE.pidDe(b)) && Math.min(s.quando || 0, this.app.relogio()) > (d.quando || 0)); },
   decide(r) {
-    if (r.dados.versao > VE.save.VERSAO) return this.muda('versao'); if (this.maisNovo(this.app.save, r.dados)) { this.marca().rev = r.rev; this.marca().sujo = true; this.tentar = Date.now() + 300; this.muda('enviando'); return; }
+    if (r.dados.versao > VE.save.VERSAO) return this.muda('versao'); if (this.maisNovo(this.app.save, r.dados))  { if (r.envio?.startsWith('casa-')) {
+        const c=this.app.mundo?.conta || this.app.save.conta;
+        c.casa=structuredClone(r.dados.conta.casa);
+        this.app.save.conta.casa=c.casa;
+      }
+      this.marca().rev = r.rev; this.marca().sujo = true; this.tentar = Date.now() + 300; this.muda('enviando'); return; }
     this.adotar(r, this.app.mundo ? 'Este caçador continuou em outro aparelho. Vale o progresso que está na conta.' : '');
   },
   // compara aparelho e nuvem. Só troca sozinho quando não há nada a perder.
   // uma por vez e por conta; quem chamar no meio espera a mesma
-  sincroniza() { const c = this.sess && this.sess.conta; if (this.sinc && this.sinc.c === c) return this.sinc.p; const s = this.sinc = { c }; s.p = this.compara().finally(() => { if (this.sinc === s) this.sinc = null; }); return s.p; },
+  sincroniza() { if(this.gm) return Promise.resolve(); const c = this.sess && this.sess.conta; if (this.sinc && this.sinc.c === c) return this.sinc.p; const s = this.sinc = { c }; s.p = this.compara().finally(() => { if (this.sinc === s) this.sinc = null; }); return s.p; },
   async compara() {
-    if (!this.dentro || this.enviando) return; const dono = this.sess.conta, env0 = this.envios; let r; await this.avisaMortes(); try { const q = await this.pede('GET', '/api/save'); this.aprende(q.vidas); r = q.save; if (this.sess && this.sess.conta === dono) { this.vip = q.vip; this.poeTreino(q.treino); } } catch (e) { if (this.dentro) { this.tentar = Date.now() + 10000; this.muda('fora'); } return; } if (!this.sess || this.sess.conta !== dono || this.envios !== env0) return; const n = this.marca(), s = this.app.save;
+    if (!this.dentro || this.enviando) return; const dono = this.sess.conta, env0 = this.envios; let r; await this.avisaMortes(); try { const q = await this.pede('GET', '/api/save'); if (this.sess?.conta!==dono) return;
+      this.sess.nome=q.nome; this.sess.voc=q.voc; this.guardaSessao();
+      if (!q.save && !this.app.save.jogador && q.casa) this.app.save.conta.casa=q.casa;
+      if (q.nome && this.app.save.jogador) this.app.save.jogador.nome=q.nome;
+      this.aprende(q.vidas); r = q.save; if (this.sess && this.sess.conta === dono) { this.vip = q.vip; this.poeTreino(q.treino); } } catch (e) { if (this.dentro) { this.tentar = Date.now() + 10000; this.muda('fora'); } return; } if (!this.sess || this.sess.conta !== dono || this.envios !== env0) return; const n = this.marca(), s = this.app.save;
     if (this.sess.treino) { n.sujo = false; if (r && r.rev !== n.rev) this.adotar(r); else { this.grava(); this.muda('ok'); } return; } // treinando: o save fica trancado lá até ele voltar
-    if (!r) { n.rev = 0; if (temProgresso(s)) await this.subir(); else this.muda('ok'); return; }
+    if (!r) { n.rev = 0; if (temProgresso(s) && (!this.sess.nome || s.jogador)) await this.subir(); else this.muda('ok'); return; }
     if (r.rev === n.rev || (n.envio && r.envio === n.envio)) { n.rev = r.rev; if (n.sujo) await this.subir(); else { this.grava(); this.muda('ok'); } return; }
     if (!n.sujo) return this.adotar(r); this.decide(r); if (this.marca().sujo && this.marca().rev === r.rev) { this.tentar = 0; await this.subir(); }
   },
@@ -2188,11 +2219,11 @@ VE.nuvem = {
 
   // ------------------------------------------------------------ conta
   async entrar(novo, usuario, senha, email) {
-    const r = await this.pede('POST', novo ? '/api/cadastro' : '/api/entrar', { usuario, senha, ...(email ? { email } : {}) }), v = this.sess ? null : this.app.save; this.sess = { token: r.token, usuario: r.usuario, conta: r.conta }; this.guardaSessao(); VE.save.vaga(r.conta); this.estado = ''; this.app.save = VE.save.carregar();
+    const r = await this.pede('POST', novo ? '/api/cadastro' : '/api/entrar', { usuario, senha, ...(email ? { email } : {}) }), v = this.sess ? null : this.app.save; this.inativo=false; this.sess = { token: r.token, usuario: r.usuario, conta: r.conta, p:r.p }; this.guardaSessao(); VE.save.vaga(this.chave); this.estado = ''; this.app.save = VE.save.carregar();
     // conta sem nada ainda: o caçador deste aparelho sobe. Conta que já tem caçador: vale o dela
     const leva = async rev => { this.app.save = { ...v, nuvem: { rev, sujo: true, envio: '' } }; this.ger++; ls.por(CH_VISITA, String(v.quando)); this.grava(); await this.subir(); }, temV = temProgresso(v);
-    this.app.rede = this.novaRede(); this.conectar(); if (novo && temV) await leva(0); else await this.sincroniza();
-    if (!novo && temV && this.estado === 'ok') { if (!temProgresso(this.app.save)) await leva(this.marca().rev); else { this.limpaVisita(); if (VE.save.visita()) { this.app.ui.titulo(); return this.app.ui.nota('Vale o caçador da conta. O que estava neste aparelho sem conta continua guardado: saia e crie outra conta para usá-lo.'); } } }
+    this.app.rede = this.novaRede(); this.conectar(); if (novo && temV) { await leva(0); await this.sincroniza(); this.desliga(); this.voltaChat(); } else await this.sincroniza();
+    if (!this.gm && this.chave===r.conta && !novo && temV && this.estado === 'ok') { if (!temProgresso(this.app.save)) await leva(this.marca().rev); else { this.limpaVisita(); if (VE.save.visita()) { this.app.ui.titulo(); return this.app.ui.nota('Vale o caçador da conta. O que estava neste aparelho sem conta continua guardado: saia e crie outra conta para usá-lo.'); } } }
     this.app.ui.titulo(); if (r.reserva) this.app.ui.mostraReserva(r.reserva, () => { this.app.ui.titulo(); this.cobra(); }); else await this.cobra();
   },
   async sair() { await this.quieto(); if (this.dentro) { if (this.marca().sujo) await this.subir(); try { await this.pede('POST', '/api/sair', {}); } catch { } } const limpo = !this.marca().sujo; if (limpo) VE.save.apagar(); this.esquece(); return limpo; },
@@ -2205,10 +2236,16 @@ VE.nuvem = {
   // ------------------------------------------------------------ chat
   novaRede() { const eu = this; return { falas: [], gente: [], mudos: new Set(), ligado: false, aviso: '', enviar(txt) { if (eu.ws && this.ligado) eu.ws.send(JSON.stringify({ t: 'fala', txt })); else { eu.app.ui.recado('Chat sem conexão. Tentando ligar de novo.'); eu.espera = 0; eu.conectar(); } } }; },
   conectar() {
-    clearTimeout(this.tw); const rede = this.app.rede; if (!this.dentro || this.ws || !rede) return; let w; try { w = this.ws = new WebSocket(URL_.replace(/^http/, 'ws') + '/api/chat', ['vidaextra', this.sess.token]); } catch { return; } let pulso, resp = true; const ui = this.app.ui;
+    clearTimeout(this.tw); const rede = this.app.rede; if (!this.dentro || this.ws || !rede) return; let w; try { w = this.ws = new WebSocket(URL_.replace(/^http/, 'ws') + '/api/chat?p='+encodeURIComponent(this.chave), ['vidaextra', this.sess.token]); } catch { return; } let pulso, resp = true; const ui = this.app.ui;
     w.onopen = () => { rede.ligado = true; rede.aviso = ''; this.espera = 0; pulso = setInterval(() => { if (!resp) return w.close(); resp = false; try { w.send('ping'); } catch { } }, 45000); ui.chatMudou(); };
-    w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
-    w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; VE.presenca.caiu(); rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4007) return this.sincronizaJa(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
+    w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (this.gm) {
+      const escreve=(id,txt)=>{const el=document.getElementById(id); if(el) el.textContent=txt;};
+      if(d.t==='gente') escreve('gm-online',d.lista.join(', '));
+      if(d.t==='fala') escreve('gm-chat',[...rede.falas.slice(-2),d].map(f=>f.de+' · '+f.txt).join(' / '));
+      if(d.t==='observacao') escreve('gm-local',this.localGM=d.txt);
+    }
+    if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
+    w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; if (e.code===4006 && this.app.mundo) { this.inativo=true; this.app.sair(); } VE.presenca.caiu(); rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4007) return this.sincronizaJa(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
   },
   voltaChat() { if (this.dentro && !this.app.rede) { this.app.rede = this.novaRede(); this.conectar(); } },
   desliga() { clearTimeout(this.tw); const w = this.ws; this.ws = null; VE.presenca.caiu(); if (w) try { w.close(1000); } catch { } this.app.rede = null; this.app.ui.chatMudou(); },
@@ -2355,7 +2392,9 @@ const V = A.VISUAIS = {
 // visual do jogador a partir do estado
 A.PELES = ['#f3cba3', '#e3ae7d', '#b97f55', '#83553a', '#f1b9a4', '#5b3827']; A.CABELOS = ['#20222e', '#6b3d22', '#c98a2e', '#a43a2c', '#a9adba', '#3465a8', '#3f8a5b', '#7a4a9c']; A.CORTES = ['cuia', 'longo', 'coque', 'tranca', 'espetado', 'cacheado', 'coques', 'careca'];
 A.CORES = [null, '#b33a2b', '#d9772a', '#d9a92e', '#3f7d4a', '#33619c', '#6a4590', '#c4668a', '#e2d3ae', '#474d5e']; const ROUPAS = [null, 'couraca', 'mata', 'vela', 'viajante', '', 'vela', 'couraca'], DA_VOC = { elo: 'couraca', mata: 'mata', luz: 'vela' }, COR2 = { couraca: '#c3cedb', mata: '#8a5a34', vela: '#f2c14e', viajante: '#d9a92e', '': '#5a3820' };
-A.doJogador = j => { const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc]; return { pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7, cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', serio: 1 }; };
+A.doJogador = j => {
+  if (j.n==='GM SkuzZ' || j.nome==='GM SkuzZ') return {traje:'vela',saia:'manto',roupa:'#191135',cor2:'#ffd666',ombreira:1,bandana:'#ffd666',cabelo:{tipo:'cuia',cor:'#ecf7ff'},calca:'#261c44'};
+ const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc]; return { pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7, cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', serio: 1 }; };
 
 // ================================================================= monstros
 // o: {t, anda, passo, golpe 0..1|-1, preparo 0..1, vira (-1 esquerda, 1 direita), dir, furia}
@@ -3026,15 +3065,43 @@ class Interface {
   }
 
   // ================================================================ tela inicial
+  async personagens() {
+    const n=VE.nuvem;
+    try {
+      const {lista}=await n.pede('GET','/api/personagens');
+      if (this.app.mundo) return;
+      const trocar=d=>n.trocar(d).catch(e=>this.recado(e.message));
+      const botoes=lista.map(p=>but((p.nome||'Primeiro personagem')+
+        (p.voc?' · '+VE.VOCACOES[p.voc].nome:''),()=>trocar({id:p.id}),p.id===n.chave?'verde':''));
+      if (lista.filter(p=>p.id!=='gm').length<4 && lista[0].nome)
+        botoes.push(but('Criar personagem',()=>this.criar(true),'forte'));
+      this.abrir('personagens',this.painel('Personagens','VIP, casa e limites diários são da conta.',[
+        h('div',{cls:'bots c'},botoes,but('Voltar',()=>this.titulo()))],{semFechar:1}));
+    } catch(e) { this.recado(e.message); }
+  }
+  moderar() {
+    const n=VE.nuvem, alvo=h('input' ,{maxlength:120,placeholder:'Personagem ou aviso'});
+    const enviar=op=>{
+      if (n.ws?.readyState!==1) return this.recado('Aguarde a conexão.');
+      if (op==='Chat')  this.app.rede.enviar(alvo.value);
+      else n.ws.send(JSON.stringify({t:'gm',op,alvo:alvo.value.trim()}));
+    };
+    const {cv,pinta}=this.boneco({nome:'GM SkuzZ',voc:'luz'},'gm');
+    this.abrir('gm',this.painel('GM SkuzZ','Observação · teleporte até um jogador online',[
+      h('div',{cls:'ver'},cv),h('p',{id:'gm-online'},this.app.rede?.gente.join(', ')||''), h('p',{id:'gm-local'},n.localGM||''), h('p',{id:'gm-chat'},this.app.rede?.falas.slice(-3).map(f=>f.de+' · '+f.txt).join(' / ')||''),
+      alvo,h('div',{cls:'bots c'},['Teleportar','Invisível','Avisar','Chat','Expulsar','Banir','Desbanir'].map(op=>but(op,()=>enviar(op))),
+      but('Voltar',()=>this.titulo()))],{semFechar:1}));
+    pinta();
+  }
   titulo() {
     const s = this.app.save, j = s.jogador, n = VE.nuvem, porta = n.porta(), tr = n.sess && n.sess.treino, mt = tr ? Math.max(0, Math.floor((this.app.relogio() - tr.inicio) / 6e4)) : 0; const el = h('div', { id: 'titulo' }, h('img', { cls: 'vila', src: this.app.recurso('vila'), alt: '' }), h('div', { cls: 'conteudo' }, h('h1', {}, 'VIDA', h('br'), h('span', {}, 'EXTRA')), h('div', { cls: 'sub' }, 'O JOGO'), h('p', {}, 'Tem barulho de corrente no esgoto de Vau do Sino. Desça, cace e volte. Cair custa caro.'),
-      tr ? h('p', { id: 'sit', cls: 'ok' }, h('strong', {}, `${j ? j.nome : 'O seu caçador'} está treinando `), mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `e já completou ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.` : `há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min. Conta até ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.`) : n.sess ? h('p', { id: 'sit', cls: n.estado }, h('strong', {}, n.sess.usuario + ': '), this.sitNuvem()) : porta && h('p', { id: 'sit' }, porta === 'espera' ? 'Procurando o servidor…' : j ? `${j.nome}, nível ${j.nivel}, está neste aparelho. Crie a sua conta e ${j.nome} vai junto, com tudo o que tem.` : `Para jogar, crie uma conta grátis: ${n.email ? 'usuário, senha e email' : 'só usuário e senha'}.`), h('div', { cls: 'bots' }, porta === 'espera' ? but('Conectando…', () => { }, 'forte', { disabled: true, id: 'conectando' }) : porta ? [!n.sess && but('Criar conta', () => this.conta('criar'), 'forte', { id: 'b-criar', 'data-foco': 1 }), but(n.sess ? 'Entrar de novo' : 'Já tenho conta', () => this.conta('entrar'), n.sess ? 'forte' : 'verde', { id: 'b-conta' })] : n.buscando ? but(n.ocupado ? 'Falando com o servidor…' : 'Buscando seu progresso…', () => { }, 'forte', { disabled: true }) : tr ? but('Voltar do treino', () => n.voltarTreino(), 'forte', { id: 'voltar-treino', 'data-foco': 1 }) : j ? but(`Continuar: ${j.nome}, nível ${j.nivel}`, () => this.app.continuar(), 'forte', { id: 'continuar', 'data-foco': 1 }) : but('Jogar', () => this.criar(), 'forte', { id: 'jogar', 'data-foco': 1 }), j && !tr && !porta && !n.buscando && but('Novo caçador', () => this.confirma('Começar outro caçador?', `${j.nome} vai embora de Vau com tudo o que carrega. O baú do depósito fica.`, 'Começar outro', () => this.criar(), () => this.titulo())), n.ativa && !porta && but(n.dentro ? 'Minha conta' : n.sess ? 'Entrar de novo' : 'Entrar ou criar conta', () => this.conta(), n.dentro ? '' : 'verde', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), 'verde', { id: 'instalar' })), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'))));
+      tr ? h('p', { id: 'sit', cls: 'ok' }, h('strong', {}, `${j ? j.nome : 'O seu caçador'} está treinando `), mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `e já completou ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.` : `há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min. Conta até ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.`) : n.sess ? h('p', { id: 'sit', cls: n.estado }, h('strong', {}, (n.gm?'GM SkuzZ':n.sess.nome || n.sess.usuario) + ': '), this.sitNuvem()) : porta && h('p', { id: 'sit' }, porta === 'espera' ? 'Procurando o servidor…' : j ? `${j.nome}, nível ${j.nivel}, está neste aparelho. Crie a sua conta e ${j.nome} vai junto, com tudo o que tem.` : `Para jogar, crie uma conta grátis: ${n.email ? 'usuário, senha e email' : 'só usuário e senha'}.`), h('div', { cls: 'bots' }, porta === 'espera' ? but('Conectando…', () => { }, 'forte', { disabled: true, id: 'conectando' }) : porta ? [!n.sess && but('Criar conta', () => this.conta('criar'), 'forte', { id: 'b-criar', 'data-foco': 1 }), but(n.sess ? 'Entrar de novo' : 'Já tenho conta', () => this.conta('entrar'), n.sess ? 'forte' : 'verde', { id: 'b-conta' })] : n.buscando ? but(n.ocupado ? 'Falando com o servidor…' : 'Buscando seu progresso…', () => { }, 'forte', { disabled: true }) : tr ? but('Voltar do treino', () => n.voltarTreino(), 'forte', { id: 'voltar-treino', 'data-foco': 1 }) : n.gm ? but('GM SkuzZ',()=>this.moderar(),'forte') : j ? but(`Continuar: ${j.nome}, nível ${j.nivel}`, () => this.app.continuar(), 'forte', { id: 'continuar', 'data-foco': 1 }) : but('Jogar', () => this.criar(), 'forte', { id: 'jogar', 'data-foco': 1 }), n.dentro && !tr && !n.buscando && but('Personagens',()=>this.personagens()), !n.sess && j && !tr && !porta && !n.buscando && but('Novo caçador', () => this.confirma('Começar outro caçador?', `${j.nome} vai embora de Vau com tudo o que carrega. O baú do depósito fica.`, 'Começar outro', () => this.criar(), () => this.titulo())), n.ativa && !porta && but(n.dentro ? 'Minha conta' : n.sess ? 'Entrar de novo' : 'Entrar ou criar conta', () => this.conta(), n.dentro ? '' : 'verde', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), 'verde', { id: 'instalar' })), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'))));
     this.abrir('titulo', el);
   }
   confirma(t, txt, ok, sim, nao) { this.abrir('confirma', h('div', { cls: 'fundo' }, h('div', { cls: 'painel', style: 'width:min(440px,100%)' }, h('header', {}, h('h2', {}, t)), h('div', { cls: 'corpo' }, h('p', { style: 'margin-bottom:12px;font-size:17px' }, txt), h('div', { cls: 'bots c' }, but('Cancelar', () => nao ? nao() : this.fechar()), but(ok, sim, 'perigo', { id: 'confirmar' })))))); }
   // boneco que anda e gira, com as escolhas de aparência. e = { voc, visual, equip }
   boneco(e, tela_) { const cv = h('canvas', { width: 300, height: 316, title: 'Toque para girar' }); let g = 0; cv.addEventListener('click', () => { g = (g + 1) % 4; });
-    const pinta = () => { if (!cv.isConnected && this.aberto === tela_) return; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 300, 316); c.translate(150, 268); c.scale(4, 4); c.lineJoin = 'round'; const t = performance.now() / 1000, q = t % 5; A.pessoa(c, { ...A.doJogador({ voc: e.voc, visual: e.visual, equip: e.equip || { arma: { id: VE.VOCACOES[e.voc].arma } } }), dir: 'brcl'[g], anda: q > 3.2, passo: t * 9, golpe: q > 1 && q < 1.5 ? (q - 1) / .5 : -1 }, t); if (this.aberto === tela_) requestAnimationFrame(pinta); }; return { cv, pinta }; }
+    const pinta = () => { if (!cv.isConnected && this.aberto === tela_) return; const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 300, 316); c.translate(150, 268); c.scale(4, 4); c.lineJoin = 'round'; const t = performance.now() / 1000, q = t % 5; A.pessoa(c, { ...A.doJogador({ nome:e.nome, voc: e.voc, visual: e.visual, equip: e.equip || { arma: { id: VE.VOCACOES[e.voc].arma } } }), dir: 'brcl'[g], anda: q > 3.2, passo: t * 9, golpe: q > 1 && q < 1.5 ? (q - 1) / .5 : -1 }, t); if (this.aberto === tela_) requestAnimationFrame(pinta); }; return { cv, pinta }; }
   opcoesVisual(e) {
     const cor = { pele: A.PELES, cabelo: A.CABELOS, cor: A.CORES, cor2: A.CORES }, nomes = { pele: 'Pele', corte: 'Cabelo', cabelo: 'Cor do cabelo', roupa: 'Roupa', cor: 'Cor da roupa', cor2: 'Detalhes', capacete: 'Capacete' }, linhas = [];
     const opcoes = {...VE.VISUAL}; delete opcoes.capacete; if (!this.w?.vipAtivo?.()) opcoes.roupa = opcoes.roupa.slice(0,6);
@@ -3046,11 +3113,25 @@ class Interface {
     const j = this.w.jog; if (j.mapa !== 'vau') return this.recado('Só dá para trocar o visual na cidade.'); const e = this.provando = { visual: VE.visualOk(j.visual) }; // o próprio boneco no mapa mostra a prova
     this.abrir('visual', this.painel('Visual', 'Só aparência. O boneco já mostra', [this.opcoesVisual(e), h('div', { cls: 'bots c fixo' }, but('Cancelar', () => this.fechar()), but('Usar este visual', () => { this.cmd({ tipo: 'visual', visual: e.visual }); this.fechar(); }, 'forte', { id: 'v-usar' }))], { id: 'p-visual' }));
   }
-  criar() {
+  criar(extra=false) {
+    const nu=VE.nuvem;
+    if (!extra && nu.dentro && nu.sess.nome) {
+      if (nu.estado!=='ok' || this.app.save.jogador) return this.recado('Aguarde a sincronização.');
+      return this.app.criar({nome:nu.sess.nome,voc:nu.sess.voc,visual:nu.sess.visualInicial||VE.visualOk()});
+    }
     const e = this.novo = this.novo || { nome: '', voc: 'elo', visual: VE.visualOk() }, { cv, pinta } = this.boneco(e, 'criar'); const nome = h('input', { type: 'text', maxlength: 14, placeholder: 'Seu apelido', value: e.nome, id: 'nome', autocomplete: 'off', 'aria-label': 'Apelido' }); nome.addEventListener('input', () => { e.nome = nome.value; });
     const vocs = h('div', { cls: 'vocs' }, Object.entries(VE.VOCACOES).map(([id, v]) => h('button', { type: 'button', cls: 'voc' + (e.voc === id ? ' on' : ''), 'data-voc': id, on: { click: ev => { e.voc = id; for (const b of vocs.children) b.classList.toggle('on', b === ev.currentTarget); VE.som.tocar('clique'); } } }, h('strong', {}, icone(v.arma), v.nome), v.texto)));
     const ops = this.opcoesVisual(e); ops.hidden = true; const troca = but('Mudar visual', () => { ops.hidden = !ops.hidden; vocs.hidden = !ops.hidden; troca.textContent = ops.hidden ? 'Mudar visual' : 'Ver vocações'; }, '', { id: 'b-visual' });
-    const erro = h('span', { style: 'color:#ffb0a0;font-weight:700' }); const vai = () => { const n = e.nome.trim().replace(/\s+/g, ' '); if (n.length < 2) { erro.textContent = 'Escreva um apelido com pelo menos 2 letras.'; nome.focus(); return; } this.novo = null; this.app.criar({ nome: n, voc: e.voc, visual: { ...e.visual } }); }; nome.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') vai(); });
+    const erro = h('span', { style: 'color:#ffb0a0;font-weight:700' }); const vai = async () => { const n = e.nome.trim().replace(/\s+/g, ' '); if (n.length < 2) { erro.textContent = 'Escreva um apelido com pelo menos 2 letras.'; nome.focus(); return; } if (nu.dentro) {
+      if (!/^[a-z0-9_]{3,14}$/i.test(n)) { erro.textContent='Use 3 a 14 letras sem acento, números ou _.'; return; }
+      try {
+        if (extra) { nu.sess.visualInicial=e.visual; await nu.trocar({nome:n,voc:e.voc}); return; }
+        await nu.pede('POST','/api/personagens',{nome:n,voc:e.voc,primeiro:true});
+        nu.sess.nome=n; nu.sess.voc=e.voc; nu.guardaSessao();
+        nu.desliga(); nu.voltaChat();
+      } catch(err) { erro.textContent=err.message; return; }
+    }
+    this.novo = null; this.app.criar({ nome: n, voc: e.voc, visual: { ...e.visual } }); }; nome.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') vai(); });
     const el = this.painel('Novo caçador', VE.nuvem.sess ? 'O caçador fica salvo na sua conta' : 'O apelido fica só neste aparelho', [h('div', { cls: 'ver' }, cv, troca), h('div', {}, nome, vocs, ops, h('div', { cls: 'bots c' }, erro, but('Voltar', () => this.titulo()), but('Entrar em Vau', vai, 'forte', { id: 'entrar' })))], { id: 'criar', semFechar: 1 });
     this.abrir('criar', el); pinta();
   }
@@ -3174,10 +3255,10 @@ class Interface {
   chat(abre) { const c = this.k && this.k.chat; if (!c) return; abre = abre ?? !c.classList.contains('aberto'); c.classList.toggle('aberto', abre); if (abre) { this.app.entrada.teclas.clear(); this.app.entrada.mandaDir(0, 0); if (!this.app.rede.ligado) VE.nuvem.conectar(); this.k.chatI.focus(); this.k.chatL.scrollTop = 1e6; } else this.k.chatI.blur(); }
   chatMudou(tudo) {
     if (!this.k || this.hud.hidden) return; const r = this.app.rede, k = this.k; if (!r) { if (k.chat) { k.chat.remove(); k.chat = null; } return; } if (!k.chat) { this.hud.append(this.montarChat()); return; }
-    k.chatB.textContent = r.ligado ? `CHAT · ${r.gente.length} online` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.usuario ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
+    k.chatB.textContent = r.ligado ? `CHAT · ${r.gente.length} online` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.nome ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
     if (tudo) { k.chatL.replaceChildren(); for (const f of r.falas) this.chatChegou(f, 1); }
   }
-  chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === eu.usuario) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; if (!velha && this.w && VE.presenca.outros.has(de)) this.app.tela.falar('j:' + de, String(txt).slice(0, 120)); const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
+  chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === (eu.nome || eu.usuario)) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; if (!velha && this.w && VE.presenca.outros.has(de)) this.app.tela.falar('j:' + de, String(txt).slice(0, 120)); const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
   // contagem de quem ficou parado (0 = some) e aviso solto para a tela de título
   contagem(s) { let q = document.getElementById('afk'); if (!s) { if (q) q.remove(); return; } if (!q) document.body.append(q = h('div', { id: 'afk', role: 'alert' })); q.textContent = `Você está aí? O jogo sai em ${s} s. Toque ou aperte uma tecla para ficar.`; }
   nota(txt) { const v = document.getElementById('nota'); if (v) v.remove(); const q = h('div', { id: 'nota', role: 'status' }, txt); document.body.append(q); setTimeout(() => addEventListener('pointerdown', () => q.remove(), { once: true, capture: true }), 600); }
@@ -3589,7 +3670,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '20.3 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '21 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
@@ -3607,9 +3688,13 @@ const app = VE.app = {
     if (!this.afkEm) this.afkEm = t; const falta = Math.ceil(A.aviso - (t - this.afkEm) / 1000); if (falta > 0) return this.ui.contagem(falta);
     this.afkEm = 0; this.ui.contagem(0); this.sair(); VE.nuvem.desliga(); this.ui.nota('Você ficou um tempo parado. O jogo salvou e saiu.');
   },
-  criar(d) { VE.nuvem.voltaChat(); this.novoMundo().novoJogador(d); this.entrar(); this.salvar(); this.ui.letreiro('Vau do Sino', 'O Nico está perto do quadro de caçadas'); },
+  criar(d) {
+    // Criação direta da v20, sem passar pela escolha de personagem.
+    const nu = VE.nuvem;
+    if (nu.dentro && nu.chave === nu.sess.conta && !nu.sess.nome) d = { ...d, nome: nu.sess.usuario };
+    nu.voltaChat(); this.novoMundo().novoJogador(d); this.entrar(); this.salvar(); this.ui.letreiro('Vau do Sino', 'O Nico está perto do quadro de caçadas'); },
   outraAba() { this.mundo = null; this.ui.hud.hidden = true; VE.som.lugar(''); this.save = VE.save.carregar(); this.ui.titulo(); this.ui.nota('O jogo está aberto em outra aba. Continue por lá.'); },
-  continuar() { if (VE.nuvem.sess && VE.nuvem.sess.treino) return this.ui.titulo(); this.save = VE.save.carregar(); if (!this.save.jogador) return this.ui.titulo(); VE.nuvem.voltaChat(); const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { const volta = this.save.voltou; this.save.novidades = this.save.voltou = false; this.salvar(); this.ui.novidades(volta); } this.vigiar(); },
+  continuar() { if (VE.nuvem.inativo) return this.ui.personagens(); if (VE.nuvem.sess && VE.nuvem.sess.treino) return this.ui.titulo(); this.save = VE.save.carregar(); if (!this.save.jogador) return this.ui.titulo(); VE.nuvem.voltaChat(); const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { const volta = this.save.voltou; this.save.novidades = this.save.voltou = false; this.salvar(); this.ui.novidades(volta); } this.vigiar(); },
   vigiar() { if (!this.mundo || !this.mundo.jog || VE.nuvem.esperandoHora) return; this.mundo.vigiarChao(); this.eventos(); },
   entrar() { this.guia = this.sel = null; this.ui.limpar(); this.ui.montarHud(); this.tela.corta = true; this.tela.fx.length = 0; this.tela.falas.clear(); this.acumulo = 0; VE.som.lugar(this.mundo.L.mapa.tema); this.telaCheia(); },
   // sai do mundo e volta ao título sem mexer na nuvem (treino, ou a conta foi treinar em outro aparelho)
