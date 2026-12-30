@@ -249,6 +249,13 @@ body:not(.toque) #camada .doca .painel{left:auto;right:8px;top:172px;width:360px
 .resumoItem strong{display:block;font:600 15px Fredoka;color:#fff0ce}
 #modo-bolsa{font:14px RC}
 .doca .painel:has(#modo-bolsa)>header{gap:6px;font-size:13px}
+
+#hud.gm :is(#barra,#acoes,#cond,#m-atalhos){display:none}
+#gm-barra{position:absolute;bottom:calc(10px + var(--b));right:calc(12px + var(--r));max-width:calc(100% - 184px - var(--l) - var(--r));background:#101930ed;border:1px solid #687698;border-radius:12px;padding:4px}
+#gm-barra,#gm-barra>div:not([hidden]){display:flex;gap:4px;align-items:center;justify-content:flex-end}
+#gm-barra>div{flex-wrap:wrap}
+#gm-barra button{font-size:14px;padding:6px 9px;min-height:36px;white-space:nowrap}
+@media(max-width:900px){#gm-barra button{font-size:13px;padding:5px 6px}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -1918,7 +1925,7 @@ VE.presenca = {
     if (!j) { if (this.la) { this.manda({ t: 'vauSai' }); this.larga(); } return; }
     if (this.la && this.la !== j.mapa) this.larga(); // trocou de mapa: o servidor tira do antigo ao receber o pedido do novo
     const v = this.aparencia(j), cara = JSON.stringify(v);
-    if (!this.dentro) { if (t < this.pedir) return; this.pedir = t + 5000; this.cara = cara; this.barras = ''; this.passos = ''; this.pos = [j.x, j.y, j.dir]; this.la = j.mapa; j.pulou = 0; const caca = this.v > 2 && VE.MAPAS[j.mapa].spawns.length > 0; if (this.manda({ t: 'vauEntra', m: j.mapa, x: j.x, y: j.y, d: j.dir, v, ...(caca ? { c: 1 } : {}) }) && caca) VE.caca.pede(this.app.mundo, j.mapa); return; }
+    if (!this.dentro) { if (t < this.pedir) return; this.pedir = t + 5000; this.cara = cara; this.barras = ''; this.passos = ''; this.pos = [j.x, j.y, j.dir]; this.la = j.mapa; j.pulou = 0; const caca = this.v > 2; if (this.manda({ t: 'vauEntra', m: j.mapa, x: j.x, y: j.y, d: j.dir, v, ...(caca ? { c: 1 } : {}) }) && caca) VE.caca.pede(this.app.mundo, j.mapa); return; }
     if (cara !== this.cara && t - this.mudou > 500) { this.cara = cara; this.mudou = t; this.manda({ t: 'vauMuda', v }); } this.passo(); if (!this.app.mundo.gm) { this.barra(j); VE.party.tique(); }
   },
   // minha vida e mana, em %, para as barras que os outros veem. Só quando mudam, de 5 em 5, e com folga no saldo de mensagens
@@ -1995,7 +2002,7 @@ VE.caca = {
   // o mapa volta a ser daqui
   solta() {
     const w = this.w, L = w && w.caca === this && w.lugares[this.mapa]; if (w && w.caca === this) w.caca = null; if (L && this.guardados) { for (const m of this.guardados) L.ents.push(m); }
-    else if (L) for (const m of L.ents) if (m.tipo === 'm') { m.vida = Math.max(1, m.vida); m.pend = null; m.golpe = w.t + 1 + Math.random() * 2; m.bate = w.t + .5; m.pensa = 0; m.pausa = Math.max(m.atordoa || 0, m.preparo && m.preparo[1] > w.t ? m.preparo[1] + .35 : 0); }
+    else if (L) for (const m of [...L.ents]) if(m.invocado) this.r_remover(w,L,m.rid); else if (m.tipo === 'm') { m.vida = Math.max(1, m.vida); m.pend = null; m.golpe = w.t + 1 + Math.random() * 2; m.bate = w.t + .5; m.pensa = 0; m.pausa = Math.max(m.atordoa || 0, m.preparo && m.preparo[1] > w.t ? m.preparo[1] + .35 : 0); }
     this.guardados = null; this.w = null; this.mapa = ''; this.pronta = false; this.zera();
   },
   // ------------------------------------------------------------ o que regras.js me conta
@@ -2030,9 +2037,13 @@ VE.caca = {
   acha(L, id) { return L.ents.find(m => m.rid === id); },
   eu() { if (this.w?.gm) return this.w.jog.nome; return VE.nuvem.sess && (VE.nuvem.sess.nome || VE.nuvem.sess.usuario); },
   cria(w, L, [id, i, x, y, vida, presa, furia], nasceu) {
-    const os = VE.MAPAS[L.id].indicesOriginais, p = L.pontos[os ? os.indexOf(i) : i]; if (!p) return; if (p.vivo) w.sumir(L, p.vivo, 0); const m = w.criar(L, p, x, y); Object.assign(m, { id: BASE + id, rid: id, vida, furia: !!furia, nasceu, pend: [] }); this.persegue(w, m, presa); return m;
+    const os = VE.MAPAS[L.id].indicesOriginais, p = typeof i==='string' ? {kind:i,x,y,invocado:true} : L.pontos[os ? os.indexOf(i) : i]; if (!p) return; if (p.vivo) w.sumir(L, p.vivo, 0); const m = w.criar(L, p, x, y); Object.assign(m, { id: BASE + id, rid: id, invocado:p.invocado, vida, furia: !!furia, nasceu, pend: [] }); this.persegue(w, m, presa); return m;
   },
   persegue(w, m, nome) { m.caca = !!nome; m.presa = nome && nome === this.eu() ? w.jog : null; },
+  r_remover(w,L,id) {
+    const m=this.acha(L,id);
+    if(m){ if(w.jog.alvo===m.id) w.jog.alvo=null; w.sumir(L,m,m.d.chefe?VE.DIA:m.d.raio+17); L.pocas=L.pocas.filter(p=>p.m!==m); }
+  },
   r_n(w, L, ...c) { this.cria(w, L, c, w.t); },
   // andou. Começa de onde o desenho está, um pouco mais devagar, para o próximo aviso chegar antes de ele parar
   r_a(w, L, id, x, y, ms) { const m = this.acha(L, id); if (!m) return; const p = w.pos(m); w.virar(m, x - m.x, y - m.y); m.x = x; m.y = y; if (!ms || Math.hypot(p[0] - x, p[1] - y) > 9) { m.fx = x; m.fy = y; m.mt = -9; } else { m.fx = p[0]; m.fy = p[1]; m.mt = w.t; m.md = ms / 1000 + FOLGA; } },
@@ -2287,11 +2298,20 @@ VE.nuvem = {
     clearTimeout(this.tw); const rede = this.app.rede; if (!this.dentro || this.ws || !rede) return; let w; try { w = this.ws = new WebSocket(URL_.replace(/^http/, 'ws') + '/api/chat?p='+encodeURIComponent(this.chave)+(this.gm && this.oculto?'&oculto=1':''), ['vidaextra', this.sess.token]); } catch { return; } let pulso, resp = true; const ui = this.app.ui;
     w.onopen = () => { rede.ligado = true; rede.aviso = ''; this.espera = 0; pulso = setInterval(() => { if (!resp) return w.close(); resp = false; try { w.send('ping'); } catch { } }, 45000); ui.chatMudou(); };
     w.onmessage = e => { if (e.data === 'pong') { resp = true; return; } let d; try { d = JSON.parse(e.data); } catch { return; } if (this.ws!==w) return;
+    if(d.t==='trazer' && !this.gm && VE.presenca.eu()) {
+      const mundo=this.app.mundo;
+      if(mundo.auto) mundo.pararAuto();
+      VE.presenca.larga();
+      mundo.atravessar({portal:[d.m,d.x,d.y]});
+      this.app.eventos();
+      VE.presenca.tique();
+      return;
+    }
     if (this.gm) {
       const mundo=this.app.mundo;
       if (typeof d.oculto==='boolean') {
         this.oculto=d.oculto;
-        if (mundo?.gm) mundo.jog.oculto=d.oculto;
+        if (mundo?.gm) { mundo.jog.oculto=d.oculto; ui.estadoGM(); }
       }
       if (d.t==='gmPos' && mundo?.gm) {
         VE.presenca.larga();
@@ -3263,10 +3283,48 @@ class Interface {
 
     k.cond = h('div', { id: 'cond' }, k.modo, k.auto, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
     k.dir = h('div', { id: 'zona', cls: 'toca' }, h('div', { id: 'direcional' }, h('i'))); el.append(k.dir, est, k.extra, k.cond, k.missao, canto, h('div', { id: 'barra' }, k.barra.map(q => q.b)), h('div', { id: 'acoes' }, k.magias.map(q => q.b), bater), k.usar, k.ficha, k.faixa, this.montarChat() || '', k.party = h('div', { id: 'party', hidden: true }), k.convite = h('div', { id: 'convite', role: 'alert', hidden: true }), k.jog = h('div', { id: 'jogador', role: 'dialog', hidden: true }), k.pegos, k.insp, k.rec, k.chefe, k.let); this.app.entrada.direcional(k.dir); this.miniId = null; this.bases = {}; this.cache = {}; el.classList.remove('com-ficha'); this.partyMudou();
+    el.classList.toggle('gm',!!w.gm);
+    if (w.gm) el.append(this.barraGM());
+  }
+  barraGM() {
+    const w=this.w, enviar=txt=>this.app.rede.enviar(txt);
+    const pedir=(cmd,label)=>{
+      const campo=h('input',{placeholder:label,maxlength:120,'aria-label':label});
+      const enviarTexto=()=>{if(campo.value.trim()){ enviar(cmd+' '+campo.value.trim()); this.fechar(); }};
+      this.abrir('gm',this.painel(label,null,h('form',{on:{submit:e=>{e.preventDefault();enviarTexto();}}},campo,but('Enviar',enviarTexto,'forte'))));
+      campo.focus();
+    };
+    const lista=()=>this.abrir('gm',this.painel('Invocar','Até 20 vivos por 10 minutos',h('div',{cls:'lista'},
+      but('Limpar invocados',()=>{enviar('/limpar');this.fechar();},'perigo'),
+      Object.entries(VE.MONSTROS).map(([id,m])=>but(m.nome,()=>{
+        const cidade=w.jog.mapa==='vau';
+        if(cidade && !confirm('Invocar '+m.nome+' na cidade, onde pode atacar jogadores?')) return;
+        enviar('/invocar '+id+(cidade?' confirmar':'')); this.fechar();
+      })))));
+    const invis=this.k.invis=but('',()=>enviar('/invisivel'));
+    this.estadoGM();
+    const matar=but('Matar',()=>{
+      if(w.alvoGM && w.L.ents.includes(w.alvoGM)) return this.matarGM(w.alvoGM);
+      w.matarGM=!w.matarGM;
+      matar.textContent=w.matarGM?'Cancelar':'Matar';
+      if(w.matarGM) this.recado('Toque no bicho para matar.');
+    },'perigo',{id:'gm-matar'});
+    const grupo=h('div',{},invis,matar,but('Invocar',lista),but('Aviso',()=>pedir('/aviso','Aviso geral')),
+      but('Ir até',()=>pedir('/ir','Ir até jogador')),but('Trazer',()=>pedir('/trazer','Trazer jogador')),but('Ajuda',()=>enviar('/ajuda')));
+    const abre=but('GM −',()=>{grupo.hidden=!grupo.hidden;abre.textContent=grupo.hidden?'GM +':'GM −';abre.setAttribute('aria-expanded',String(!grupo.hidden));},'forte',{'aria-expanded':'true'});
+    return h('div',{id:'gm-barra'},abre,grupo);
+  }
+  estadoGM() {
+    if(this.w?.gm && this.k?.invis) this.k.invis.textContent='Invisível '+(this.w.jog.oculto?'ON':'OFF');
+  }
+  matarGM(m) {
+    this.w.matarGM=false; this.w.alvoGM=null;
+    $('#gm-matar').textContent='Matar';
+    this.app.rede.enviar('/matar '+m.rid);
   }
   pocao(i) { const w = this.w; if (i === 1) return this.cmd({ tipo: 'consumir', id: 'cha' }); const f = w.vidaMax() - w.jog.vida; const id = w.conta_('caldao') && (f > 70 || !w.conta_('caldo')) ? 'caldao' : 'caldo'; this.cmd({ tipo: 'consumir', id }); }
   magia(i) { if (!this.w || !this.app.jogando() || !this.k.magias[i]) return; const b = this.k.magias[i].b; b.classList.add('aperta'); setTimeout(() => b.classList.remove('aperta'), 120); this.cmd({ tipo: 'hab', i }); }
-  usarAtalho(i) { if (!this.w || !this.app.jogando()) return; if (!this.w.jog.atalhos[i]) return this.atalho(i); const b = this.k.barra[i].b; b.classList.add('aperta'); setTimeout(() => b.classList.remove('aperta'), 120); this.cmd({ tipo: 'usarAtalho', pos: i }); }
+  usarAtalho(i) { if (!this.w || this.w.gm || !this.app.jogando()) return; if (!this.w.jog.atalhos[i]) return this.atalho(i); const b = this.k.barra[i].b; b.classList.add('aperta'); setTimeout(() => b.classList.remove('aperta'), 120); this.cmd({ tipo: 'usarAtalho', pos: i }); }
   // desenho e nome de um atalho
   desenhoAtalho(a) { return icone(a.item); }
   nomeAtalho(a) { return a ? I[a.item].nome : 'Vazio'; }
@@ -3362,7 +3420,8 @@ class Interface {
   // chat: só existe com app.rede (nuvem.js). Tudo entra como texto, nunca como HTML.
   montarChat() {
     const r = this.app.rede; if (!r) return null; const k = this.k; k.chatL = h('div', { cls: 'msgs', role: 'log' }); k.chatG = h('div', { cls: 'gente' }); k.chatB = h('span'); const i = k.chatI = h('input', { type: 'text', maxlength: 120, placeholder: 'Escreva e aperte Enter', 'aria-label': 'Mensagem', autocomplete: 'off', enterkeyhint: 'send' });
-    i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') this.chat(false); if (e.key === 'Enter' && !e.isComposing && !e.repeat) { const s = i.value.trim(); i.value = ''; if (s && this.app.rede) this.app.rede.enviar(s); this.chat(false); } });
+    i.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') this.chat(false); if (e.key === 'Enter' && !e.isComposing && !e.repeat) { const s = i.value.trim(); i.value = ''; if (this.w?.gm && /^\/matar$/i.test(s) && this.w.L.ents.includes(this.w.alvoGM)) this.matarGM(this.w.alvoGM);
+      else if (s && this.app.rede) this.app.rede.enviar(s); this.chat(false); } });
     k.chat = h('div', { id: 'chat' }, k.chatG, k.chatL, h('div', { cls: 'escreve' }, i), h('button', { type: 'button', id: 'b-chat', 'aria-label': 'Chat', on: { click: () => this.chat() } }, k.chatB, h('span', { cls: 'tecla' }, 'Enter'))); this.chatMudou(1); return k.chat;
   }
   chat(abre) { const c = this.k && this.k.chat; if (!c) return; abre = abre ?? !c.classList.contains('aberto'); c.classList.toggle('aberto', abre); if (abre) { this.app.entrada.teclas.clear(); this.app.entrada.mandaDir(0, 0); if (!this.app.rede.ligado) VE.nuvem.conectar(); this.k.chatI.focus(); this.k.chatL.scrollTop = 1e6; } else this.k.chatI.blur(); }
@@ -3405,8 +3464,8 @@ class Interface {
   acoesGM(n) {
     const r = this.app.rede; if (!this.w.gm || !r) return [];
     const manda = c => { r.enviar(c + ' ' + n); this.fechaJogador(); };
-    const certo = (rot, c) => but(rot, e => { const b = e.currentTarget; if (b.dataset.certo) return manda(c); b.dataset.certo = 1; b.textContent = 'Confirmar: ' + rot; }, 'perigo', { 'data-acao': 'gm' + c.slice(1) });
-    return [but('Ir até', () => manda('/ir'), 'forte', { 'data-acao': 'gmir' }), certo('Expulsar', '/expulsar'), certo('Banir', '/banir'), but('Desbanir', () => manda('/desbanir'), '', { 'data-acao': 'gmdesbanir' })];
+    const certo = (rot, c) => { const b=but(rot, () => { if (b.dataset.certo) return manda(c); b.dataset.certo = 1; b.textContent = 'Confirmar: ' + rot; }, 'perigo', { 'data-acao': 'gm' + c.slice(1) }); return b; };
+    return [but('Ir até', () => manda('/ir'), 'forte', { 'data-acao': 'gmir' }), but('Trazer',()=>manda('/trazer'),'',{'data-acao':'gmtrazer'}), certo('Expulsar', '/expulsar'), certo('Banir', '/banir'), but('Desbanir', () => manda('/desbanir'), '', { 'data-acao': 'gmdesbanir' })];
   }
   pintaJogador() {
     const n = this.jogN, q = this.k.jog; if (!n) return; const e = VE.presenca.outros.get(n), P = VE.party, p = P.l.find(z => z.n === n), r = this.app.rede; if (this.trava || (!e && !p)) return void this.fechaJogador(); const voc = VE.VOCACOES[e ? e.voc : p.voc], nv = e ? e.nivel : p.nv, mudo = !!r && r.mudos.has(n);
@@ -3697,7 +3756,7 @@ class Interface {
   menu(aba='Personagem') {
     const w=this.w,j=w.jog,o=this.app.save.opcoes;
     if(aba==='Mochila') return this.bolsa();
-    const nav=['Personagem','Mochila','Magias','Auto Hunt','Conta','Ajuda'];
+    const nav=w.gm?['Personagem','Conta','Ajuda']:['Personagem','Mochila','Magias','Auto Hunt','Conta','Ajuda'];
     const acoes=(...itens)=>h('div',{cls:'acoesMenu'},itens);
     let corpo,retrato;
     if(aba==='Personagem'){
@@ -3708,7 +3767,7 @@ class Interface {
         h('small',{},w.voc().nome+' • Nível '+j.nivel))),
         barra('Vida',j.vida,w.vidaMax(),'#ff716d'),barra('Mana',j.folego,w.folegoMax(),'#70bfff'),
         barra('Experiência',j.xp,VE.xpPara(j.nivel),'#ffd76a'),
-        acoes(but('Missões', () => this.quadro_()), but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }))];
+        acoes(but('Missões', () => this.quadro_()), !w.gm && but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }))];
     } else if(aba==='Magias'){
       const linha=(cv,n,c,d)=>h('div',{cls:'poder'},cv,h('strong',{},n),h('b',{},c),h('p',{},d));
       corpo=[h('strong',{},'Habilidades • '+w.voc().nome),
@@ -3792,8 +3851,19 @@ class Entrada {
   // toque no mundo: bicho, morador, objeto ou chão. Dedo: age direto. Mouse: 'ver' (esquerdo) escolhe e anda; 'agir' (direito) faz a ação
   tocar(px, py, modo) {
     if (this.app.ui.k.mapa) return this.app.ui.mapaGrande(false);
-    const app = this.app, w = app.mundo, L = w.L, [fx, fy] = app.tela.noMapa(px, py), x = Math.floor(fx), y = Math.floor(fy); if (w.gm) return app.comando({tipo:'ir',x,y}); let m = null, dm = .95;
+    const app = this.app, w = app.mundo, L = w.L, [fx, fy] = app.tela.noMapa(px, py), x = Math.floor(fx), y = Math.floor(fy); let m = null, dm = .95;
     for (const e of L.ents) { const [ex, ey] = w.pos(e), t = e.tam || 1, d = Math.hypot(Math.max(0, Math.abs(ex + t / 2 - fx) - (t - 1) * .7), Math.max(0, Math.abs(ey + t / 2 - .25 - fy) - (t - 1) * .7)); const p = e.tipo === 'n' && L.mapa.predioEm(e.x, e.y); if (p && p !== L.mapa.predioEm(w.jog.x, w.jog.y)) continue; if (d < dm) { dm = d; m = e; } }
+    if(w.gm) {
+      w.alvoGM=null;
+      if(m?.tipo==='m' && m.rid!=null) {
+        if(w.matarGM) return app.ui.matarGM(m);
+        w.alvoGM=m;
+        return app.ui.recado('Alvo • '+m.d.nome);
+      }
+      const jogador=this.jogadorEm(fx,fy);
+      if(jogador) return app.ui.jogador(jogador,px,py);
+      return app.comando({tipo:'ir',x,y});
+    }
     const pas = this.passagemEm(L, fx, fy); if (m && pas && (m.tipo === 'n' || dm > .6) && w.dist(m, x, y) > 0) m = null; // morador ou bicho ao lado não rouba o toque na escada
     app.ui.fechaJogador(); const ver = a => { this.anda = false; app.ui.inspeciona(a, px, py); }; if (modo) app.ui.inspeciona(null); if (modo === 'ver' && m) return ver(m);
     this.anda = false; if (this.joy && !(m && m.tipo === 'm')) return; // com o dedo no direcional, o outro só escolhe bicho
@@ -3837,7 +3907,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '23 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '24 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
