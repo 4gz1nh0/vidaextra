@@ -93,7 +93,8 @@ window.VIDA_EXTRA = {
       resumo: "O Nico salva o filhote, desce atrás do pai e descobre que ele está vivo.",
       opcoes: ["NOME", "LUTAR"], venceu: "",      // vazio = votação aberta
       instagram: "https://www.instagram.com/reel/DhlkhKcO_t2/",
-      tiktok: "https://tiktok.com/@agjunior.ia/video/7725205041635675399"
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7725205041635675399",
+      youtube: "https://www.youtube.com/shorts/Bs3RvCL8bcY"
     }
   ],
 
