@@ -3312,12 +3312,12 @@ class Interface {
       if(w.matarGM) this.recado('Toque no bicho para matar.');
     },'perigo',{id:'gm-matar'});
     const vel=but('',()=>{
-      const campo=h('input',{type:'number',min:50,max:400,step:10,value:this.app.save.opcoes.gmVel||100,'aria-label':'Velocidade em %'});
-      const usar=()=>{ const n=Math.round(+campo.value); if(!n) return; this.app.save.opcoes.gmVel=Math.max(50,Math.min(400,n)); mostraVel(); this.fechar(); };
-      this.abrir('gm',this.painel('Velocidade do GM','Em %: 100 é a normal, até 400',h('form',{on:{submit:e=>{e.preventDefault();usar();}}},campo,but('Aplicar',usar,'forte'))));
+      const campo=h('input',{type:'number',min:50,max:1000,step:10,value:this.app.save.opcoes.gmVel||500,'aria-label':'Velocidade em %'});
+      const usar=()=>{ const n=Math.round(+campo.value); if(!n) return; this.app.save.opcoes.gmVel=Math.max(50,Math.min(1000,n)); mostraVel(); this.fechar(); };
+      this.abrir('gm',this.painel('Velocidade do GM','Em %: 100 é a normal, até 1000',h('form',{on:{submit:e=>{e.preventDefault();usar();}}},campo,but('Aplicar',usar,'forte'))));
       campo.focus(); campo.select();
     },'',{id:'gm-vel'});
-    const mostraVel=()=>{ w.velGM=(this.app.save.opcoes.gmVel||100)/100; vel.textContent='Vel. '+Math.round(w.velGM*100)+'%'; };
+    const mostraVel=()=>{ w.velGM=(this.app.save.opcoes.gmVel||500)/100; vel.textContent='Vel. '+Math.round(w.velGM*100)+'%'; };
     mostraVel();
     const grupo=h('div',{},invis,vel,matar,but('Invocar',lista),but('Aviso',()=>pedir('/aviso','Aviso geral')),
       but('Ir até',()=>pedir('/ir','Ir até jogador')),but('Trazer',()=>pedir('/trazer','Trazer jogador')),but('Ajuda',()=>enviar('/ajuda')));
@@ -3873,7 +3873,7 @@ class Entrada {
       }
       const jogador=this.jogadorEm(fx,fy);
       if(jogador) return app.ui.jogador(jogador,px,py);
-      return app.ui.irMapa(w.jog.mapa,x,y); // GM: tocar no chão teleporta
+      if(modo!=='agir') return app.ui.irMapa(w.jog.mapa,x,y); // GM: só o clique esquerdo (ou o dedo) teleporta; o direito faz as ações
     }
     const pas = this.passagemEm(L, fx, fy); if (m && pas && (m.tipo === 'n' || dm > .6) && w.dist(m, x, y) > 0) m = null; // morador ou bicho ao lado não rouba o toque na escada
     app.ui.fechaJogador(); const ver = a => { this.anda = false; app.ui.inspeciona(a, px, py); }; if (modo) app.ui.inspeciona(null); if (modo === 'ver' && m) return ver(m);
@@ -3918,7 +3918,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '27 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '28 (30/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
