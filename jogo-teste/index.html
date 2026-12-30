@@ -575,9 +575,9 @@ VE.DIA = 660; // segundos de um dia inteiro no jogo
 const VE = globalThis.VE = globalThis.VE || {};
 VE.RESPONSAVEL = ''; // DONO: nome (ou empresa), CNPJ/CPF e endereço de quem vende, como a lei pede para venda pela internet. Vazio: a linha não aparece
 VE.TERMOS = {
-  versao: '2026-12-29-v21', data: '29/12/2026',
+  versao: '2026-12-30-v25', data: '30/12/2026',
   termos: [
-    ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
+    ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. O mundo também tem aventureiros controlados pelo jogo. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
     ['Quem vende e contato', () => (VE.RESPONSAVEL ? VE.RESPONSAVEL + '. ' : '') + `Dúvidas, pedidos e reclamações: ${VE.SUPORTE}. Diga o seu usuário do jogo. Nunca mande a sua senha.`],
     ['O que o VIP dá', () => VE.VIP.beneficios.map(([a, b]) => `${a}: ${b}`).join(' ') + ' O VIP não dá experiência, pratas nem equipamento.'],
     ['Preço e duração', () => Object.values(VE.VIP.planos).map(p => `${p.dias} dias por R$ ${(p.centavos / 100).toFixed(2).replace('.', ',')}`).join('; ') + '. É um pagamento único, por Pix. Não é assinatura e não renova sozinho. Os dias contam desde a confirmação do pagamento, jogando ou não, e somam aos que a conta já tem.'],
@@ -1942,7 +1942,7 @@ VE.presenca = {
   },
   // ------------------------------------------------------------ o que chega
   // x, y: quadro para onde o desenho vai. ax, ay: onde ele está de verdade, contando a fila. folga: quanto a rede dele varia
-  novo(d) { return { n: String(d.n).slice(0, 14), nome: String(d.n).slice(0, 14), x: d.x, y: d.y, ax: d.x, ay: d.y, fx: d.x, fy: d.y, mt: -9, md: .01, dir: d.d, h: d.h ?? 100, f: d.f ?? 100, fila: [], folga: .02, espero: 0, ...this.veste(d) }; },
+  novo(d) { return { avent:!!d.avent, n: String(d.n).slice(0, 14), nome: String(d.n).slice(0, 14), x: d.x, y: d.y, ax: d.x, ay: d.y, fx: d.x, fy: d.y, mt: -9, md: .01, dir: d.d, h: d.h ?? 100, f: d.f ?? 100, fila: [], folga: .02, espero: 0, ...this.veste(d) }; },
   veste(d) { const m = this.la && VE.mapa(this.la); return { voc: d.voc, nivel: d.nv, visual: d.vis, vel: VE.velocidade(d.nv, [], !m || m.seguro) }; },
   poe(d) { if (!VE.VOCACOES[d.voc]) return; const e = this.outros.get(d.n); if (e && longe(e.ax, e.ay, d.x, d.y) < 2) { Object.assign(e, this.veste(d), { h: d.h ?? 100, f: d.f ?? 100 }); this.acerta(e, d.x, d.y); } else this.outros.set(d.n, this.novo(d)); },
   // a posição que eu tinha não bate com a do servidor: vale a dele, deslizando se for perto
@@ -2321,7 +2321,7 @@ VE.nuvem = {
         return;
       }
     }
-    if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
+    if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.mundo=d.mundo; rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); if(!this.avisouAvent){ this.avisouAvent=true; ui.recado('O mundo também tem aventureiros controlados pelo jogo.'); } } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
     w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; if (e.code===4006 && this.app.mundo) { this.inativo=true; this.app.sair(); } VE.presenca.caiu(); rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4007) return this.sincronizaJa(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
   },
   voltaChat() { if (this.dentro && !this.app.rede) { this.app.rede = this.novaRede(); this.conectar(); } },
@@ -3427,7 +3427,7 @@ class Interface {
   chat(abre) { const c = this.k && this.k.chat; if (!c) return; abre = abre ?? !c.classList.contains('aberto'); c.classList.toggle('aberto', abre); if (abre) { this.app.entrada.teclas.clear(); this.app.entrada.mandaDir(0, 0); if (!this.app.rede.ligado) VE.nuvem.conectar(); this.k.chatI.focus(); this.k.chatL.scrollTop = 1e6; } else this.k.chatI.blur(); }
   chatMudou(tudo) {
     if (!this.k || this.hud.hidden) return; const r = this.app.rede, k = this.k; if (!r) { if (k.chat) { k.chat.remove(); k.chat = null; } return; } if (!k.chat) { this.hud.append(this.montarChat()); return; }
-    k.chatB.textContent = r.ligado ? `CHAT · ${r.gente.length} online` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.nome ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
+    k.chatB.textContent = r.ligado ? `CHAT · No mundo: ${r.mundo ?? r.gente.length}` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.nome ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
     if (tudo) { k.chatL.replaceChildren(); for (const f of r.falas) this.chatChegou(f, 1); }
   }
   chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === (eu.nome || eu.usuario)) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; if (!velha && this.w && VE.presenca.outros.has(de)) this.app.tela.falar('j:' + de, String(txt).slice(0, 120)); const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
@@ -3469,7 +3469,7 @@ class Interface {
   }
   pintaJogador() {
     const n = this.jogN, q = this.k.jog; if (!n) return; const e = VE.presenca.outros.get(n), P = VE.party, p = P.l.find(z => z.n === n), r = this.app.rede; if (this.trava || (!e && !p)) return void this.fechaJogador(); const voc = VE.VOCACOES[e ? e.voc : p.voc], nv = e ? e.nivel : p.nv, mudo = !!r && r.mudos.has(n);
-    this.poe('jog', JSON.stringify([n, nv, voc && voc.nome, p, P.l.length, P.lider, this.ehAmigo(n), mudo]), () => { q.hidden = false; q.replaceChildren(but('✕', () => this.fechaJogador(), 'fechar', { 'aria-label': 'Fechar' }), h('strong', {}, n), h('div', {}, voc ? `${voc.nome} · nível ${nv}` : p.on ? 'Conectado' : 'Sem conexão'), p && h('small', {}, (P.l[0].n === n ? 'Líder da sua party' : 'Na sua party') + (p.vm ? ` · vida ${p.v}/${p.vm}` : '') + (p.m && p.m !== this.w.jog.mapa ? ` · em ${VE.MAPAS[p.m].nome}` : '')) || '', h('div', { cls: 'bots' }, this.acoesGM(n), this.acoesDe(n), n !== P.eu() && r && but(mudo ? 'Ouvir no chat' : 'Silenciar', () => { mudo ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); this.pintaJogador(); }, '', { 'data-acao': 'mudo' }))); });
+    this.poe('jog', JSON.stringify([n, nv, voc && voc.nome, p, P.l.length, P.lider, this.ehAmigo(n), mudo]), () => { q.hidden = false; q.replaceChildren(but('✕', () => this.fechaJogador(), 'fechar', { 'aria-label': 'Fechar' }), h('strong', {}, n), e?.avent && this.w.gm ? h('div', {}, 'Aventureiro do jogo') : '', h('div', {}, voc ? `${voc.nome} · nível ${nv}` : p.on ? 'Conectado' : 'Sem conexão'), p && h('small', {}, (P.l[0].n === n ? 'Líder da sua party' : 'Na sua party') + (p.vm ? ` · vida ${p.v}/${p.vm}` : '') + (p.m && p.m !== this.w.jog.mapa ? ` · em ${VE.MAPAS[p.m].nome}` : '')) || '', h('div', { cls: 'bots' }, !e?.avent && this.acoesGM(n), !e?.avent && this.acoesDe(n), !e?.avent && n !== P.eu() && r && but(mudo ? 'Ouvir no chat' : 'Silenciar', () => { mudo ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); this.pintaJogador(); }, '', { 'data-acao': 'mudo' }))); });
   }
   // quem está comigo: nome e vida, ao lado do meu quadro
   partyMudou(soVida) {
@@ -3907,7 +3907,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '24 (29/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '25 (30/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },

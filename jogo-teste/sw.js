@@ -1,6 +1,6 @@
 // Service worker do jogo VIDA EXTRA. Só cuida da própria pasta.
 // Rede primeiro, sempre: com internet, o jogador recebe a versão nova. A cópia guardada só serve sem internet.
-const COPIA = 'vidaextra-jogo-2993f18960', PASTA = new URL('./', self.location).href;
+const COPIA = 'vidaextra-jogo-58157d3f83', PASTA = new URL('./', self.location).href;
 const BASE = ['./', 'manifest.webmanifest', 'icones/icone-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(COPIA).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('vidaextra-jogo-') && n !== COPIA).map(n => caches.delete(n)))).then(() => self.clients.claim())));
