@@ -577,7 +577,7 @@ VE.RESPONSAVEL = ''; // DONO: nome (ou empresa), CNPJ/CPF e endereço de quem ve
 VE.TERMOS = {
   versao: '2026-12-30-v25', data: '30/12/2026',
   termos: [
-    ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. O mundo também tem aventureiros controlados pelo jogo. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
+    ['O jogo', 'VIDA EXTRA, o jogo, é grátis. Dá para jogar tudo o que não está marcado como VIP sem pagar nada. Ele está em fase inicial: mapas, itens, preços em pratas e regras podem mudar.'],
     ['Quem vende e contato', () => (VE.RESPONSAVEL ? VE.RESPONSAVEL + '. ' : '') + `Dúvidas, pedidos e reclamações: ${VE.SUPORTE}. Diga o seu usuário do jogo. Nunca mande a sua senha.`],
     ['O que o VIP dá', () => VE.VIP.beneficios.map(([a, b]) => `${a}: ${b}`).join(' ') + ' O VIP não dá experiência, pratas nem equipamento.'],
     ['Preço e duração', () => Object.values(VE.VIP.planos).map(p => `${p.dias} dias por R$ ${(p.centavos / 100).toFixed(2).replace('.', ',')}`).join('; ') + '. É um pagamento único, por Pix. Não é assinatura e não renova sozinho. Os dias contam desde a confirmação do pagamento, jogando ou não, e somam aos que a conta já tem.'],
@@ -1073,7 +1073,7 @@ class Mundo {
   ataque() { const j = this.jog, a = j.equip.arma, i = a && VE.ITENS[a.id], f = this.flecha(); return ((i ? i.atq + (a.mais || 0) * VE.FORJA.porNivel : 2) + (f ? VE.ITENS[f].atq : 0)) * this.fator(j.voc === 'luz' ? 'magia' : 'arma') + j.nivel; }
   defesa() { let d = this.voc().defesa; for (const k in this.jog.equip) { const a = this.jog.equip[k]; if (a && k !== 'arma' && k !== 'escudo') d += (VE.ITENS[a.id].def || 0) + (a.mais || 0); } return d; }
   bloqueio() { const e = this.jog.equip.escudo; return ((e ? (VE.ITENS[e.id].def + (e.mais || 0)) * (this.voc().braco || 1) : 0) + this.voc().bloqueio) * this.fator('defesa'); }
-  velocidade() { return VE.velocidade(this.jog.nivel, Object.values(this.jog.equip).filter(Boolean).map(a => a.id), this.L.mapa.seguro); }
+  velocidade() { return VE.velocidade(this.jog.nivel, Object.values(this.jog.equip).filter(Boolean).map(a => a.id), this.L.mapa.seguro) * (this.gm ? this.velGM || 1 : 1); }
   podeUsar(d) { const j = this.jog; return !((d.voc && d.voc !== j.voc) || (d.vocs && !d.vocs.includes(j.voc))); }
   // por que não dá para usar: null (dá), 'voc' (outra vocação, nunca vai dar) ou 'nivel' (ainda não)
   motivo(id) { const d = VE.ITENS[id], j = this.jog; if (!d || !(VE.LUGARES[d.tipo] || d.tipo === 'consumo' || d.tipo === 'municao')) return null; if (!this.podeUsar(d)) { const n = (d.vocs || [d.voc]).map(v => VE.VOCACOES[v].nome).join(' e '); return { tipo: 'voc', selo: 'vocação', curto: 'Só ' + n, txt: `Você não pode usar: é só para ${n}.` }; } if (d.nivel > j.nivel) return { tipo: 'nivel', selo: 'Nv ' + d.nivel, curto: 'Nv ' + d.nivel, txt: `Ainda não: pede nível ${d.nivel}, e você está no ${j.nivel}.` }; return null; }
@@ -2321,7 +2321,7 @@ VE.nuvem = {
         return;
       }
     }
-    if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.mundo=d.mundo; rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); if(!this.avisouAvent){ this.avisouAvent=true; ui.recado('O mundo também tem aventureiros controlados pelo jogo.'); } } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
+    if (typeof d.t === 'string' && d.t.startsWith('vau')) VE.presenca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('caca')) VE.caca.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('chao')) VE.chao.chegou(d); else if (typeof d.t === 'string' && d.t.startsWith('par')) VE.party.chegou(d); else if (d.t === 'gente') { rede.mundo=d.mundo; rede.gente = d.lista; ui.chatMudou(); } else if (d.t === 'historico') { rede.falas = d.falas; ui.chatMudou(1); VE.presenca.ligou(d.vau); } else if (d.t === 'fala') { rede.falas.push(d); if (rede.falas.length > 40) rede.falas.shift(); ui.chatChegou(d); } else if (d.t === 'aviso') ui.recado(d.txt); };
     w.onclose = e => { clearInterval(pulso); if (this.ws !== w) return; this.ws = null; if (e.code===4006 && this.app.mundo) { this.inativo=true; this.app.sair(); } VE.presenca.caiu(); rede.ligado = false; rede.gente = []; rede.aviso = e.code === 4001 ? 'Aberto em outro aparelho.' : 'Sem conexão.'; ui.chatMudou(); if (e.code === 4003) return this.venceu(); if (e.code === 4007) return this.sincronizaJa(); if (e.code === 4001 || e.code === 4006 || !this.dentro) return; this.espera = Math.min(120000, (this.espera || 2000) * 2); this.tw = setTimeout(() => { if (!document.hidden) this.conectar(); }, this.espera * (.7 + Math.random() * .6)); };
   },
   voltaChat() { if (this.dentro && !this.app.rede) { this.app.rede = this.novaRede(); this.conectar(); } },
@@ -2937,8 +2937,10 @@ class Tela {
     // água viva
     const TM = TEMAS[m.tema]; for (let y = Math.max(0, y0); y < Math.min(m.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(m.w, x1); x++) { const q = m.chao[y * m.w + x]; if (q !== C.agua && q !== C.canal) continue; const h = hash(x, y, 5), f = (agora * .22 + h) % 1; c.fillStyle = q === C.agua && !TM.rio ? '#cfeaff' : TM.agua2; c.globalAlpha = Math.sin(f * Math.PI) * .42; c.beginPath(); c.ellipse(x * U + 8 + f * 32, y * U + 20 + h * 20, 9, 1.8, 0, 0, TAU); c.fill(); if (h > .8 && q === C.canal) { c.beginPath(); c.arc(x * U + 24, y * U + 30, 2 + f * 3, 0, TAU); c.fill(); } } c.globalAlpha = 1;
     // poças e avisos no chão
+    // aviso e poça vencidos saem sozinhos (o GM e quem só assiste não rodam a regra que os apagava)
+    L.avisos = L.avisos.filter(a => t < a.t1 + .6); L.pocas = L.pocas.filter(p => p.ate > t);
     for (const p of L.pocas) { c.globalAlpha = Math.min(1, (p.ate - t) * 2) * .75; c.fillStyle = '#7fd35c'; c.beginPath(); c.ellipse(p.x * U + 24, p.y * U + 28, 20, 13, 0, 0, TAU); c.fill(); c.fillStyle = '#d2ffa8'; c.beginPath(); c.arc(p.x * U + 18 + Math.sin(agora * 4 + p.x) * 5, p.y * U + 26, 3, 0, TAU); c.fill(); } c.globalAlpha = 1;
-    for (const a of L.avisos) { if (t < a.t0) continue; const k = Math.min(1, (t - a.t0) / (a.t1 - a.t0)), pis = k > .7 ? .5 + .5 * Math.sin(agora * 40) : 1; for (const [x, y] of a.tiles) { const X = x * U, Y = y * U; c.fillStyle = `rgba(255,60,40,${.2 + .1 * pis})`; c.fillRect(X + 1.5, Y + 1.5, U - 3, U - 3); const q = (U - 4) * k; c.fillStyle = `rgba(255,74,44,${.42 * pis + .1})`; c.fillRect(X + U / 2 - q / 2, Y + U / 2 - q / 2, q, q); c.strokeStyle = `rgba(255,190,150,${.5 + .5 * pis})`; c.lineWidth = 2.4; c.strokeRect(X + 2.5, Y + 2.5, U - 5, U - 5); } }
+    for (const a of L.mapa.foraDoPortao ? [] : L.avisos) { if (t < a.t0) continue; /* além do portão 20 não há alerta: só dentro, para ensinar */ const k = Math.min(1, (t - a.t0) / (a.t1 - a.t0)), pis = k > .7 ? .5 + .5 * Math.sin(agora * 40) : 1; for (const [x, y] of a.tiles) { const X = x * U, Y = y * U; c.fillStyle = `rgba(255,60,40,${.2 + .1 * pis})`; c.fillRect(X + 1.5, Y + 1.5, U - 3, U - 3); const q = (U - 4) * k; c.fillStyle = `rgba(255,74,44,${.42 * pis + .1})`; c.fillRect(X + U / 2 - q / 2, Y + U / 2 - q / 2, q, q); c.strokeStyle = `rgba(255,190,150,${.5 + .5 * pis})`; c.lineWidth = 2.4; c.strokeRect(X + 2.5, Y + 2.5, U - 5, U - 5); } }
     // marca do alvo
     const alvo = j.alvo && L.ents.find(e => e.id === j.alvo); if (alvo) { const [x, y] = w.pos(alvo, t), n = alvo.tam; c.strokeStyle = '#ff5a48'; c.lineWidth = 3.4; const q = 2 + Math.sin(agora * 6) * 1.5, X = x * U + q, Y = y * U + q, Z = n * U - q * 2, l = 13; c.beginPath(); for (const [a, b, d, e] of [[X, Y, 1, 1], [X + Z, Y, -1, 1], [X, Y + Z, 1, -1], [X + Z, Y + Z, -1, -1]]) { c.moveTo(a + d * l, b); c.lineTo(a, b); c.lineTo(a, b + e * l); } c.stroke(); }
     // o que foi escolhido com o clique esquerdo
@@ -3079,7 +3081,7 @@ const ICHAB = { // ícones das habilidades
 const SVG = { menu: '<svg viewBox="0 0 24 24" fill="none" stroke="#f4ead2" stroke-width="3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', bolsa: null };
 
 class Interface {
-  constructor(app) { this.app = app; this.cam = $('#camada'); this.hud = $('#hud'); this.aberto = null; this.ultimaFala = {}; this.cam.addEventListener('pointerdown', () => { this.dedo = 1; }, true); for (const q of ['pointerup', 'pointercancel']) addEventListener(q, () => setTimeout(() => { this.dedo = 0; }, 60), true); }
+  constructor(app) { this.app = app; this.gradeBolsa = true; /* dono: um quadrado por item; a lista é opcional */ this.cam = $('#camada'); this.hud = $('#hud'); this.aberto = null; this.ultimaFala = {}; this.cam.addEventListener('pointerdown', () => { this.dedo = 1; }, true); for (const q of ['pointerup', 'pointercancel']) addEventListener(q, () => setTimeout(() => { this.dedo = 0; }, 60), true); }
   // o jogo nunca para. 'trava' só tira o controle do boneco onde ele não está no mundo: título, criação e queda
   get trava() { return ['titulo', 'criar', 'morte'].includes(this.aberto); }
   get w() { return this.app.mundo; }
@@ -3309,7 +3311,15 @@ class Interface {
       matar.textContent=w.matarGM?'Cancelar':'Matar';
       if(w.matarGM) this.recado('Toque no bicho para matar.');
     },'perigo',{id:'gm-matar'});
-    const grupo=h('div',{},invis,matar,but('Invocar',lista),but('Aviso',()=>pedir('/aviso','Aviso geral')),
+    const vel=but('',()=>{
+      const campo=h('input',{type:'number',min:50,max:400,step:10,value:this.app.save.opcoes.gmVel||100,'aria-label':'Velocidade em %'});
+      const usar=()=>{ const n=Math.round(+campo.value); if(!n) return; this.app.save.opcoes.gmVel=Math.max(50,Math.min(400,n)); mostraVel(); this.fechar(); };
+      this.abrir('gm',this.painel('Velocidade do GM','Em %: 100 é a normal, até 400',h('form',{on:{submit:e=>{e.preventDefault();usar();}}},campo,but('Aplicar',usar,'forte'))));
+      campo.focus(); campo.select();
+    },'',{id:'gm-vel'});
+    const mostraVel=()=>{ w.velGM=(this.app.save.opcoes.gmVel||100)/100; vel.textContent='Vel. '+Math.round(w.velGM*100)+'%'; };
+    mostraVel();
+    const grupo=h('div',{},invis,vel,matar,but('Invocar',lista),but('Aviso',()=>pedir('/aviso','Aviso geral')),
       but('Ir até',()=>pedir('/ir','Ir até jogador')),but('Trazer',()=>pedir('/trazer','Trazer jogador')),but('Ajuda',()=>enviar('/ajuda')));
     const abre=but('GM −',()=>{grupo.hidden=!grupo.hidden;abre.textContent=grupo.hidden?'GM +':'GM −';abre.setAttribute('aria-expanded',String(!grupo.hidden));},'forte',{'aria-expanded':'true'});
     return h('div',{id:'gm-barra'},abre,grupo);
@@ -3427,7 +3437,7 @@ class Interface {
   chat(abre) { const c = this.k && this.k.chat; if (!c) return; abre = abre ?? !c.classList.contains('aberto'); c.classList.toggle('aberto', abre); if (abre) { this.app.entrada.teclas.clear(); this.app.entrada.mandaDir(0, 0); if (!this.app.rede.ligado) VE.nuvem.conectar(); this.k.chatI.focus(); this.k.chatL.scrollTop = 1e6; } else this.k.chatI.blur(); }
   chatMudou(tudo) {
     if (!this.k || this.hud.hidden) return; const r = this.app.rede, k = this.k; if (!r) { if (k.chat) { k.chat.remove(); k.chat = null; } return; } if (!k.chat) { this.hud.append(this.montarChat()); return; }
-    k.chatB.textContent = r.ligado ? `CHAT · No mundo: ${r.mundo ?? r.gente.length}` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.nome ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
+    k.chatB.textContent = r.ligado ? `CHAT · ${r.gente.length} online` : 'CHAT · desligado'; k.chat.classList.toggle('fora', !r.ligado); k.chatG.replaceChildren(h('b', {}, r.ligado ? 'Conectados (toque para silenciar): ' : r.aviso || 'Ligando…'), ...r.gente.map(n => n === VE.nuvem.sess?.nome ? h('span', { cls: 'eu' }, n) : but(n, () => { r.mudos.has(n) ? r.mudos.delete(n) : r.mudos.add(n); this.chatMudou(1); }, r.mudos.has(n) ? 'mudo' : '')));
     if (tudo) { k.chatL.replaceChildren(); for (const f of r.falas) this.chatChegou(f, 1); }
   }
   chatChegou({ de, txt }, velha) { const eu = VE.nuvem.sess; if (!velha && this.w && eu && de === (eu.nome || eu.usuario)) this.app.tela.falar('eu', String(txt).slice(0, 120)); if (!this.k || !this.k.chat || this.app.rede.mudos.has(de)) return; if (!velha && this.w && VE.presenca.outros.has(de)) this.app.tela.falar('j:' + de, String(txt).slice(0, 120)); const l = this.k.chatL, d = h('div', { cls: velha ? 'velha' : '' }, h('b', {}, String(de).slice(0, 14) + ': '), String(txt).slice(0, 120)); l.append(d); if (!velha) setTimeout(() => d.classList.add('velha'), 14000); while (l.children.length > 40) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
@@ -3681,6 +3691,7 @@ class Interface {
     const w = this.w, j = w.jog; if (this.aberto !== 'bolsa') { this.ficha(false); if (this.k.mapa) this.mapaGrande(false); } this.selB = typeof sel === 'string' ? sel : j.bolsa[sel] || null; this.assB = this.assinatura(); const c0 = this.aberto === 'bolsa' && this.cam.querySelector('.corpo'), y0 = c0 ? c0.scrollTop : 0, re = s => this.bolsa(s), meu = (el, fn) => { el.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType !== 'touch' && !(this.arr && this.arr.vai)) fn(); }); return el; };
     const eq = Object.entries(VE.LUGARES).map(([k, r]) => meu(this.vaga(j.equip[k], sel === k, () => re(sel === k ? null : k), r), () => { if (j.equip[k] && k !== 'arma') this.cmd({ tipo: 'tirarEquip', lugar: k }); re(null); }));
     const vagas = Array.from({ length: VE.BOLSA_MAX }, (_, i) => { const it = j.bolsa[i], v = this.vaga(it, sel === i && it, () => re(it && sel !== i ? i : null)); if (it) {
+      v.title = nomeItem(it) + ' — ' + (I[it.id].desc || ''); /* passar o mouse mostra o nome */
       if(!this.gradeBolsa) v.append(h('span',{cls:'resumoItem'},h('strong',{},nomeItem(it)),I[it.id].desc||this.textoItem(it)));
       this.arrastavel(v, { i, it }, () => icone(it.id)); meu(v, () => this.acaoItem(it)); } return v; });
     const it = typeof sel === 'string' ? j.equip[sel] : j.bolsa[sel], bots = []; let det = null;
@@ -3862,7 +3873,7 @@ class Entrada {
       }
       const jogador=this.jogadorEm(fx,fy);
       if(jogador) return app.ui.jogador(jogador,px,py);
-      return app.comando({tipo:'ir',x,y});
+      return app.ui.irMapa(w.jog.mapa,x,y); // GM: tocar no chão teleporta
     }
     const pas = this.passagemEm(L, fx, fy); if (m && pas && (m.tipo === 'n' || dm > .6) && w.dist(m, x, y) > 0) m = null; // morador ou bicho ao lado não rouba o toque na escada
     app.ui.fechaJogador(); const ver = a => { this.anda = false; app.ui.inspeciona(a, px, py); }; if (modo) app.ui.inspeciona(null); if (modo === 'ver' && m) return ver(m);
@@ -3907,7 +3918,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '26 (30/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '27 (29/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
