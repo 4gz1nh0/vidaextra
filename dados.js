@@ -14,12 +14,12 @@ window.VIDA_EXTRA = {
   nico: { nivel: 7, vida: 4, vidaMaxima: 120 },
 
   votacao: {
-    fecha: "2026-12-30T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Arqueira ou filhote?",
-    contexto: "Os cupins puxam os dois para lados opostos, e o Nico só alcança um.",
+    fecha: "2026-12-31T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Nome ou lutar?",
+    contexto: "A corrente puxa o pai para o fundo, e só leva quem tem nome.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "ARQUEIRA", cor: "coral", texto: "Ela luta com o Nico, mas o filhote some e a mãe vira inimiga." },
-      { palavra: "FILHOTE", cor: "azul", texto: "A mãe fica do lado do Nico, mas a arqueira desce sozinha, sem flecha." }
+      { palavra: "NOME", cor: "coral", texto: "O pai sobe livre, mas o Nico fica na corrente no lugar dele." },
+      { palavra: "LUTAR", cor: "azul", texto: "O Nico continua solto para lutar, mas o pai nunca vai saber que ele é o filho." }
     ]
   },
 
@@ -83,10 +83,17 @@ window.VIDA_EXTRA = {
     {
       parte: 8, titulo: "Eu só salvo um", capa: "img/capa-8.webp",
       resumo: "O monstro poupado salva o Nico. Aí os cupins chegam, e não dá para salvar todo mundo.",
-      opcoes: ["ARQUEIRA", "FILHOTE"], venceu: "",      // vazio = votação aberta
+      opcoes: ["ARQUEIRA", "FILHOTE"], venceu: "FILHOTE",
       instagram: "https://www.instagram.com/reel/Dhi_sQ4BpgN/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7724833848533552436",
       youtube: "https://www.youtube.com/shorts/p-qM9XcLkLM"
+    },
+    {
+      parte: 9, titulo: "Eu deixei ela cair", capa: "img/capa-9.webp",
+      resumo: "O Nico salva o filhote, desce atrás do pai e descobre que ele está vivo.",
+      opcoes: ["NOME", "LUTAR"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/DhlkhKcO_t2/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7725205041635675399"
     }
   ],
 
