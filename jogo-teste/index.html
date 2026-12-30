@@ -571,6 +571,21 @@ VE.valorItem = it => { const d = VE.ITENS[it.id], v = d.tipo === 'troca' ? d.pre
 VE.BAU_MAX = 40;
 VE.DIA = 660; // segundos de um dia inteiro no jogo
 })();
+
+for (const [kind,nivel,nome,alvo,qtd,pedido] of [
+  ['moradora',2,'Limo no ralo','lodinho',4,'Ajude a desentupir meu ralo nos Canos Rasos.'],
+  ['moradora',6,'Asas na galeria','morcego',5,'Ouvi asas na Galeria. Pode investigar?'],
+  ['morador',10,'Fio de pesca','fiandeira',5,'Minha linha enroscou na Floresta de Vau. Limpe a trilha.'],
+  ['morador',13,'À meia-luz','breu',6,'Abra caminho pela Floresta de Vau antes de escurecer.'],
+  ['morador',15,'Madeira roída','cupim',5,'Proteja a madeira do cais. Vá ao Cupinzeiro.'],
+  ['morador',18,'A última tábua','cupim',10,'Preciso de mais uma ronda no Cupinzeiro.']
+]) {
+  const n=VE.NPCS[kind];
+  if(!n.acoes.includes('missoes')) n.acoes.push('missoes');
+  VE.MISSOES.splice(-2,0,{kind,nivel,id:'ronda'+nivel,de:n.nome,nome,alvo,qtd,tipo:'matar',
+    texto:pedido+' Derrote '+qtd+' × '+VE.MONSTROS[alvo].nome+'.',
+    premio:{xp:nivel*22,pratas:nivel*14,itens:[['caldo',2]]}});
+}
 </script>
 <script>
 // VIDA EXTRA, o jogo — termos de uso e privacidade. É daqui que a tela e o servidor leem.
@@ -895,6 +910,18 @@ VE.mapa = id => {
     planta:[['terra',0,10,27,2],['terra',9,3,2,15],['terra',24,3,2,15],['terra',9,3,16,2],['terra',9,17,16,2],['agua',15,6,4,2],['agua',15,14,4,2]],
     spawns:[[9,10],[10,3],[10,17],[17,3],[17,10],[17,17],[24,4],[26,11],[24,17]].map(([x,y])=>['cupim',x,y])};
 })();
+
+VE.ENIGMAS = {
+  esgoto1: { pontos:[[5,4],[20,8],[33,4],[7,8]], ordem:'213', pista:'Comece no meio e siga para oeste. Termine a leste.', xp:45 },
+  mata: { pontos:[[11,15],[26,8],[38,18],[30,4]], ordem:'312', pista:'Do nascer do sol ao poente, depois ao centro.', xp:110 },
+  cupinzeiro: { pontos:[[6,4],[14,11],[23,18],[27,8]], ordem:'132', pista:'O centro fecha a sequência. O oeste vem antes do leste.', xp:180 }
+};
+for (const [id,e] of Object.entries(VE.ENIGMAS)) {
+  e.pontos.forEach(([x,y],i)=>VE.MAPAS[id].objetos.push([
+    i===3?'arca':'placa',x,y,{usar:'runa',runa:i+1,id:'eco_'+id+'_'+i,
+      rotulo:i===3?'ABRIR':'TOCAR',nome:['Oeste','Centro','Leste','Baú dos ecos'][i]}
+  ]));
+}
 </script>
 <script>
 // VIDA EXTRA, o jogo — Toca dos Tatus (Parte 1 da série): saques, bichos e mapa. Vale também no servidor (vau.js e caca.js).
@@ -1267,6 +1294,7 @@ class Mundo {
     if (a.tipo === 'n') { this.virar(a, j.x - a.x, j.y - a.y); this.virar(j, a.x - j.x, a.y - j.y); a.prox = this.t + 6; const n = VE.NPCS[a.kind]; this.ev('conversa', { npc: a.kind, id: a.id }); if (n.acoes.includes('curar')) { } return; }
     if (a.tipo === 'saco') { const s = this.sacoDe(a.id); if (!s || s.indo) return; if (!s.largado) { s.aberta = 1; this.ev('saque', { id: a.id }); return; } if (s.srv) { if (!this.pede(s, 0, s.itens)) this.aviso(this.naoCabe(s.itens[0].id) + ' O resto ficou no chão.'); return; } s.itens = s.itens.filter(it => { return !this.apanha(it); }); if (s.itens.length) this.aviso(this.naoCabe(s.itens[0].id) + ' O resto ficou no chão.'); else L.chao.splice(L.chao.indexOf(s), 1); this.ev('salvar'); return; }
     if (a.portal) { this.atravessar(a); return; }
+    if (a.usar === 'runa') return this.tocarRuna(a,j,L);
     if (a.usar === 'treino') { this.ev('treino'); return; }
     if (a.usar === 'arca') {
       if (j.abriu[a.id]) { this.aviso('Você já pegou o que havia neste baú.'); return; } j.abriu[a.id] = 1; const c = a.conteudo; j.pratas += c.pratas || 0; const txt = c.pratas ? [`${c.pratas} pratas`] : [];
@@ -1413,16 +1441,62 @@ class Mundo {
   // ------------------------------------------------------------ missões
   missoesDe(nome) { // missões que este morador pode mostrar agora
     const j = this.jog, r = []; let trava = false;
-    for (const m of VE.MISSOES) { if (m.de !== nome) continue; const s = j.missoes[m.id]; if (s && s.estado === 'feita') continue; if (trava) break; r.push(m); trava = true; }
+    for (const m of VE.MISSOES) { if (m.de !== nome) continue; const s = j.missoes[m.id]; if (s && s.estado === 'feita') continue; if (trava || m.nivel > j.nivel) break; r.push(m); trava = true; }
     return r;
   }
-  c_aceitar({ id }, j) { const m = VE.MISSOES.find(q => q.id === id); if (!m || j.missoes[id] || !this.missoesDe(m.de).includes(m)) return; j.missoes[id] = { estado: 'ativa', n: 0 }; this.aviso('Missão: ' + m.nome, 'ouro'); this.ev('missao', { id }); if (m.tipo === 'entregar' && this.conta_(m.alvo)) this.conferir('entregar', m.alvo); this.ev('salvar'); }
+  c_aceitar({ id }, j) { const m = VE.MISSOES.find(q => q.id === id); if (this.gm || !m || (m.kind && !this.perto(m.kind)) || j.missoes[id] || !this.missoesDe(m.de).includes(m)) return; j.missoes[id] = { estado: 'ativa', n: 0 }; this.aviso('Missão: ' + m.nome, 'ouro'); this.ev('missao', { id }); if (m.tipo === 'entregar' && this.conta_(m.alvo)) this.conferir('entregar', m.alvo); this.ev('salvar'); }
+  diario() {
+    const d = this.jog.missoes.diario ||= {ecos:{}};
+    const dia = Math.floor((this.relogio()-3*36e5)/864e5);
+    if (!d.hoje || dia > d.hoje.dia) d.hoje = {dia,caca:0,selos:[]};
+    return d;
+  }
+  premiar(xp,pratas) {
+    this.jog.pratas += pratas;
+    this.darXp(xp);
+    this.aviso('Prêmio de '+xp+' XP e '+pratas+' pratas.', 'ouro');
+    this.ev('salvar');
+  }
+  tocarRuna(a,j,L) {
+    if (this.gm || !L.mapa.objetos.includes(a) || this.distObj(a,j.x,j.y)>1) return;
+    const d=this.diario(), h=d.hoje, e=VE.ENIGMAS[L.id], n=d.ecos[L.id] || 0;
+    if (a.runa===4) {
+      if (j.abriu[a.id]) return this.aviso('Baú já recolhido.');
+      if (n!==3) return this.aviso('Toque as três placas. '+e.pista);
+      j.abriu[a.id]=1;
+      this.ev('arca',{x:a.x,y:a.y});
+      return this.premiar(e.xp,e.xp);
+    }
+    if(n<3) d.ecos[L.id]=Number(e.ordem[n])===a.runa ? n+1 : 0;
+    this.aviso(a.nome+' • '+(d.ecos[L.id] || 0)+'/3. '+e.pista);
+    if(h.selos.length<3 && !h.selos.includes(a.id)){
+      h.selos.push(a.id);
+      this.aviso('Selo coletado • '+h.selos.length+'/3');
+      if(h.selos.length===3) return this.premiar(35,30);
+    }
+    this.ev('salvar');
+  }
+  c_resgatarCaca() {
+    if(this.gm) return;
+    const h=this.diario().hoje;
+    if(h.caca!==8 || h.paga) return;
+    h.paga=true;
+    this.premiar(50,40);
+  }
   conferir(tipo, alvo) {
+    if(this.gm) return;
+    if(tipo==='matar'){
+      const h=this.diario().hoje;
+      if(h.caca<8){
+        if(++h.caca===8) this.aviso('Caça completa! Receba o prêmio no Diário.', 'ouro');
+        this.ev('salvar');
+      }
+    }
     for (const m of VE.MISSOES) { const s = this.jog.missoes[m.id]; if (!s || s.estado !== 'ativa' || m.tipo !== tipo || m.alvo !== alvo) continue; s.n++; if (s.n >= m.qtd) { s.estado = 'pronta'; this.aviso(`Missão pronta: ${m.nome}. Fale com ${m.de}.`, 'ouro'); this.ev('missaoPronta', { id: m.id }); } }
   }
   c_entregar({ id }, j) {
     const m = VE.MISSOES.find(q => q.id === id), s = j.missoes[id]; if (!m || !s || s.estado !== 'pronta') return;
-    const kind = m.de === 'Lia' ? 'lia' : 'nico'; if (!this.perto(kind)) return;
+    if (this.gm) return; const kind = m.kind || (m.de === 'Lia' ? 'lia' : 'nico'); if (!this.perto(kind)) return;
     if (m.premio.itens.length + j.bolsa.length > VE.BOLSA_MAX) { this.aviso('Abra espaço na bolsa primeiro.'); return; } if (this.carga() + m.premio.itens.reduce((s, [id, n]) => s + this.peso({ id }, n), 0) > this.capacidade()) { this.aviso('Peso demais para levar o prêmio. Venda ou guarde algo primeiro.'); return; }
     if (m.tipo === 'entregar' && !this.gastar(m.alvo, m.qtd)) return;
     s.estado = 'feita'; j.pratas += m.premio.pratas; for (const [i, n] of m.premio.itens) this.ganhar(i, n);
@@ -2429,6 +2503,7 @@ A.pessoa = (c, o, t = 0) => {
   // pernas
   if (!o.saia || o.saia !== 'longa') { const a = f * 5, h = lado ? 3 : 4.6; if (lado) { membro(c, [[-1, -13], [-1 - a, -3]], 5, esc(calca)); elip(c, -a + .8, -2.2, 4.6, 3, esc(bota), 1.8); membro(c, [[1, -13], [1 + a, -3]], 5, calca); elip(c, 2.8 + a, -2.2, 4.6, 3, bota, 1.8); } else for (const s of [-1, 1]) { const u = Math.max(0, f * s) * 4; membro(c, [[s * h, -13], [s * h, -3.4 - u]], 5, calca); elip(c, s * h, -2.4 - u, 4.2, 3, bota, 1.8); } }
   c.translate(0, -pulo);
+  if (o.anda || g >= 0) c.rotate(f * .035 + (lado && g >= 0 ? .13 * Math.sin(g * TAU) : 0));
   // mãos: posição e ângulo da arma
   const tipo = o.arma ? o.arma.slice(0, -1) : ''; let md = lado ? [5 - f * 4, -15] : [frente ? -11.5 : 11.5, -15 + f * 1.6], me = lado ? [-3 + f * 4, -15.5] : [frente ? 11.5 : -11.5, -15 - f * 1.6], ang = lado ? .5 : frente ? -.32 : .32, puxa = 0, fogo = 1 + Math.sin(t * 13) * .07;
   if (g >= 0) {
@@ -2529,9 +2604,12 @@ const V = A.VISUAIS = {
 // visual do jogador a partir do estado
 A.PELES = ['#f3cba3', '#e3ae7d', '#b97f55', '#83553a', '#f1b9a4', '#5b3827']; A.CABELOS = ['#20222e', '#6b3d22', '#c98a2e', '#a43a2c', '#a9adba', '#3465a8', '#3f8a5b', '#7a4a9c']; A.CORTES = ['cuia', 'longo', 'coque', 'tranca', 'espetado', 'cacheado', 'coques', 'careca'];
 A.CORES = [null, '#b33a2b', '#d9772a', '#d9a92e', '#3f7d4a', '#33619c', '#6a4590', '#c4668a', '#e2d3ae', '#474d5e']; const ROUPAS = [null, 'couraca', 'mata', 'vela', 'viajante', '', 'vela', 'couraca'], DA_VOC = { elo: 'couraca', mata: 'mata', luz: 'vela' }, COR2 = { couraca: '#c3cedb', mata: '#8a5a34', vela: '#f2c14e', viajante: '#d9a92e', '': '#5a3820' };
+A.equipamento = j => { const eq = j.equip || {}, item = slot => VE.ITENS[eq[slot]?.id];
+ return { arma: eq.arma?.id || VE.VOCACOES[j.voc]?.arma, escudo: item('escudo')?.cor, corpo: item('corpo')?.cor, pes: item('pes')?.cor,
+   cabeca: item('cabeca') && {id:eq.cabeca.id, cor:item('cabeca').cor} }; };
 A.doJogador = j => {
   if (j.n==='GM SkuzZ' || (j.rei && j.nome==='GM SkuzZ')) return {rei:true,traje:'vela',saia:'manto',roupa:'#7a4d2a',cor2:'#f0e4c4',ombreira:1,cabelo:{tipo:'cuia',cor:'#ecf7ff'},calca:'#261c44'};
- const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc]; return { pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7, cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', serio: 1 }; };
+ const v = VE.visualOk(j.visual), cor = v.roupa===6 ? '#12665e' : v.roupa===7 ? '#482757' : A.CORES[v.cor], traje = v.roupa ? ROUPAS[v.roupa] : DA_VOC[j.voc]; return { arma: VE.VOCACOES[j.voc]?.arma, pele: A.PELES[v.pele], cabelo: { tipo: A.CORTES[v.corte], cor: A.CABELOS[v.cabelo] }, traje, bandana: v.roupa===6 && '#7fe3d2', ombreira: v.roupa===7 || j.voc === "elo", cor2: v.roupa===6 ? '#94ffe3' : v.roupa===7 ? '#ffb734' : A.CORES[v.cor2] || COR2[traje], saia: traje === 'vela' ? 'manto' : undefined, roupa: cor || VE.VOCACOES[j.voc].cor, calca: '#454d63', serio: 1 }; };
 
 // ================================================================= monstros
 // o: {t, anda, passo, golpe 0..1|-1, preparo 0..1, vira (-1 esquerda, 1 direita), dir, furia}
@@ -2588,7 +2666,17 @@ const M = A.MONSTROS = {
     c.save(); c.rotate(-ab * .55); c.beginPath(); c.moveTo(-14, 8); c.quadraticCurveTo(-18, -16, 6, -15); c.quadraticCurveTo(18, -8, 42, -7); c.quadraticCurveTo(51, -4, 46, 5); c.lineTo(-4, 9); c.closePath(); forma(c, corpo, 2.6); for (let i = 0; i < 5; i++) poli(c, [[10 + i * 7, 6], [13 + i * 7, 12.5], [16 + i * 7, 5.6]], '#fff', 1.4); elip(c, 41, -7, 3, 2.4, esc2, 1.6); elip(c, 4, -15, 7, 6.6, corpo, 2.2); olho(c, 5, -15.5, 4.2, f ? '#8effc6' : '#ffd24a', 1); c.strokeStyle = LN; c.lineWidth = 3; c.beginPath(); c.moveTo(-1, -21); c.lineTo(11, -17.5); c.stroke(); c.restore(); c.restore();
   },
 };
-A.monstro = (c, kind, o) => { c.save(); c.lineJoin = 'round'; M[kind](c, o); c.restore(); };
+A.monstro = (c, kind, o) => { c.save(); c.lineJoin = 'round'; 
+  const passo = o.anda ? Math.sin(o.passo * 2) : 0;
+  const ataque = o.golpe >= 0 ? Math.sin(Math.PI * o.golpe) : 0;
+  if (passo || ataque) {
+    const dx = o.dir === 'l' ? -1 : o.dir === 'r' ? 1 : 0;
+    c.translate(dx * ataque * 7, (o.dir === 'b' ? 6 : o.dir === 'c' ? -6 : 0) * ataque - Math.abs(passo) * 1.5);
+    c.rotate(passo * .045 + dx * ataque * .12);
+  }
+  if (kind === 'barata') c.scale(1.14, .88);
+  if (kind === 'lodinho') c.scale(.92, 1.16);
+  M[kind](c, o); c.restore(); };
 
 // ================================================================= objetos (origem: canto superior esquerdo do quadro; altura para cima é negativa)
 const O = A.OBJETOS = {
@@ -2714,18 +2802,20 @@ O.ninho = c => {
   for(let i=0;i<4;i++) membro(c,[[5+i,23+i*3],[22,31+i*3],[45-i,22+i*3]],3,i%2?'#9d6039':'#e0a560');
 };
 A.MONSTROS.cupim = (c,o) => {
+  c.translate(0,-4);
+  c.scale(1.65,1.65);
   sombra(c,25); treme(c,o);
   c.translate(0,-16);
   c.rotate(({r:0,l:Math.PI,b:Math.PI/2,c:-Math.PI/2})[o.dir] || 0);
   for(const s of [-1,1]) for(const x of [-10,0,9]){
     const z=o.anda ? Math.sin(o.passo*2+x)*4 : 0;
-    membro(c,[[x,0],[x-5,s*14],[x+z,s*19]],3,'#bf7640');
+    membro(c,[[x,0],[x-5,s*15],[x+z,s*21]],3,'#bf7640');
   }
   for(let i=0;i<4;i++) elip(c,-18+i*5,0,7,8+i,'#ecd4a0',2);
   elip(c,2,0,6,12,'#ff971f',2);
   elip(c,1,-2,3,7,'#fff68c',0);
   for(const s of [-1,1]){
-    const y=s*(o.preparo>=0?16:10);
+    const y=s*(o.preparo>=0?16:10 - (o.golpe>=0 ? 7*Math.sin(o.golpe*Math.PI) : 0));
     poli(c,[[14,0],[24,y],[33,y*.7],[26,y*.4],[22,0]],'#fff0c9',2);
     membro(c,[[14,0],[22,s*14],[29,s*17]],2,'#eda364');
   }
@@ -2851,6 +2941,7 @@ A.icone = (c, id) => {
 (() => {
 const VE = globalThis.VE, A = VE.arte, C = VE.CHAO, U = 48, TAU = Math.PI * 2;
 const hash = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const TONS = { cidade:'#e9daf0', galeria:'#c697ff', esgoto:'#9ee28e', toca:'#ffbb69', covil:'#74fadd' };
 const TEMAS = {
   cidade: { chao: '#8f97ad', topo: '#4a5878', face: '#6b7a9c', junta: '#46536f' },
   esgoto: { chao: '#4d6a74', topo: '#152433', face: '#38586a', junta: '#223a4a', agua: '#2f8a6a', agua2: '#8df0b8' },
@@ -2901,6 +2992,30 @@ class Tela {
   }
   beiras(c, m, x, y) {
     const t = this.ch(m, x, y); if (t < 0) return; const X = x * U, Y = y * U, N = this.ch(m, x, y - 1), alto = q => q === C.parede || q === C.muralha || q === C.predio;
+    // Detalhes fixos ficam no cache do bloco.
+    const r = hash(x,y,71), a = X+11+hash(x,y,72)*25, b = Y+13+hash(x,y,73)*24;
+    if (t === C.agua || t === C.canal) {
+      c.fillStyle = '#102b5036'; c.fillRect(a-6,b,14,3);
+      c.fillStyle = '#d0fff965'; c.fillRect(a-3,b-2,10,1.5);
+      if (N !== t) { c.fillStyle = '#c7fff785'; c.fillRect(X+3,Y+11,14+r*26,2); }
+    } else if (!alto(t) && t !== C.vazio && t !== C.ponte && r < .32) {
+      const mata = m.tema === 'mata' || t === C.grama;
+      const cor = mata ? '#b8db77' : TONS[m.tema];
+      c.fillStyle = '#10152d45'; c.fillRect(a-5,b,12,3);
+      if (mata) {
+        A.elip(c,a-3,b-2,4,2,'#43865b',0,-.5);
+        A.elip(c,a+2,b-4,2,5,cor,0,.65);
+      } else {
+        c.fillStyle = cor; c.fillRect(a-4,b-2,6,2); c.fillRect(a+5,b+3,3,2);
+        if (m.tema === 'toca') c.fillRect(a-2,b-6,3,5);
+        if (m.tema === 'esgoto') A.elip(c,a,b,8,3,'#71ce8155',0);
+      }
+      if (r < .055) {
+        const luz = c.createRadialGradient(a,b,0,a,b,23);
+        luz.addColorStop(0,cor+'61'); luz.addColorStop(1,cor+'00');
+        c.fillStyle = luz; c.fillRect(a-23,b-23,46,46);
+      }
+    }
     if (!alto(t) && alto(N)) { const g = c.createLinearGradient(0, Y, 0, Y + 16); g.addColorStop(0, 'rgba(8,12,34,.45)'); g.addColorStop(1, 'rgba(8,12,34,0)'); c.fillStyle = g; c.fillRect(X, Y, U + .5, 16); }
     if (!alto(t)) for (const s of [-1, 1]) if (alto(this.ch(m, x + s, y))) { c.fillStyle = 'rgba(8,12,34,.2)'; c.fillRect(s < 0 ? X : X + U - 6, Y, 6, U + .5); }
     if (t === C.parede || t === C.muralha) { // contorno claro do topo
@@ -2986,7 +3101,7 @@ class Tela {
       case 'tiro': { const x = f.x + (f.x2 - f.x) * k, y = f.y + (f.y2 - f.y) * k - (f.kind === 'fogao' ? Math.sin(k * Math.PI) * 26 : 0); c.translate(x, y); if (f.kind === 'pedra') { c.translate(0, -Math.sin(k * Math.PI) * 16); A.elip(c, 0, 0, 5, 4.4, '#9aa3b2', 1.8); } else if (f.kind === 'faisca') { c.fillStyle = '#ffd76a'; c.beginPath(); c.arc(0, 0, 3.4, 0, TAU); c.fill(); } else if (f.kind.startsWith('fog')) { const r = f.kind === 'fogao' ? 12 : 7, g = c.createRadialGradient(0, 0, 1, 0, 0, r * 2.4); g.addColorStop(0, '#fff7d0'); g.addColorStop(.35, '#ffc14d'); g.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 2.4, 0, TAU); c.fill(); } else { c.rotate(Math.atan2(f.y2 - f.y, f.x2 - f.x)); const g = f.kind === 'assobio'; if (g) { c.globalAlpha = .7; c.strokeStyle = '#d6ffc8'; c.lineWidth = 3; for (const q of [14, 26, 38]) { c.beginPath(); c.ellipse(-q, 0, 4, 9 + q * .15, 0, 0, TAU); c.stroke(); } c.globalAlpha = 1; } A.membro(c, [[-15, 0], [9, 0]], g ? 3 : 1.8, '#e8d6a8'); A.poli(c, [[8, -4], [18, 0], [8, 4]], g ? '#a6e88f' : '#c3cedb', 1.5); A.poli(c, [[-18, -4], [-11, 0], [-18, 4]], '#e2483c', 1.2); } break; }
       case 'cai': c.translate(f.x, f.y - s * 150); c.rotate(Math.PI / 2); A.membro(c, [[-18, 0], [6, 0]], 1.8, '#e8d6a8'); A.poli(c, [[5, -3.5], [14, 0], [5, 3.5]], '#c3cedb', 1.4); break;
       case 'corrente': { const q = k < .3 ? k / .3 : 1 - (k - .3) / .7, dx = (f.x2 - f.x) * q, dy = (f.y2 - f.y) * q, n = Math.max(2, Math.round(Math.hypot(dx, dy) / 11)), a = Math.atan2(dy, dx); c.shadowColor = '#4dffae'; c.shadowBlur = 8; for (let i = 0; i <= n; i++) { c.save(); c.translate(f.x + dx * i / n, f.y + dy * i / n); c.rotate(a); c.beginPath(); c.ellipse(0, 0, 7.5, i % 2 ? 2.4 : 5, 0, 0, TAU); c.lineWidth = 5; c.strokeStyle = A.LINHA; c.stroke(); c.lineWidth = 2.8; c.strokeStyle = '#6dffba'; c.stroke(); c.restore(); } break; }
-      case 'some': { c.translate(f.x, f.y + (f.tam > 1 ? 40 : 17)); if (f.tam > 1) { c.globalAlpha = Math.min(1, s * 2); c.translate(Math.sin(k * 90) * 3, 0); c.scale(1 + k * .1, 1 - k * .35); c.scale(1.12, 1.12); } else { c.globalAlpha = s; c.scale(1 + k * .5, 1 - k * .8); } A.monstro(c, f.kind, { t: f.t0, passo: 0, golpe: -1, preparo: -1, vira: 1, dir: 'b' }); break; }
+      case 'some': { c.translate(f.x, f.y + (f.tam > 1 ? 40 : 17)); if (f.tam > 1) { c.globalAlpha = Math.min(1, s * 2); c.translate(Math.sin(k * 90) * 3, 0); c.scale(1 + k * .1, 1 - k * .35); c.scale(1.12, 1.12); } else { c.globalAlpha = 1 - k*k; c.translate(0,-7*Math.sin(k*Math.PI)); c.rotate(k*.65); c.scale(1 + k * .24, 1 - k * .88); } A.monstro(c, f.kind, { t: f.t0, passo: 0, golpe: -1, preparo: -1, vira: 1, dir: 'b' }); break; }
       case 'nivel': { c.translate(jp[0], jp[1]); for (const q of [0, .22, .44]) { const z = (k * 1.3 - q); if (z < 0 || z > 1) continue; c.globalAlpha = 1 - z; c.lineWidth = 5; c.strokeStyle = '#ffd76a'; c.beginPath(); c.ellipse(0, 14 - z * 78, 26, 10, 0, 0, TAU); c.stroke(); } c.globalAlpha = Math.min(1, s * 3); c.font = '700 25px Fredoka,Arial'; c.textAlign = 'center'; c.lineWidth = 7; c.lineJoin = 'round'; c.strokeStyle = A.LINHA; c.strokeText('SUBIU DE NÍVEL!', 0, -78 - k * 14); c.fillStyle = '#ffd76a'; c.fillText('SUBIU DE NÍVEL!', 0, -78 - k * 14); break; }
       case 'coluna': { const cor = f.cor || '255,225,130', g = c.createLinearGradient(0, jp[1] - 260, 0, jp[1] + 18); g.addColorStop(0, `rgba(${cor},0)`); g.addColorStop(1, `rgba(${cor},${.75 * Math.min(1, s * 2)})`); c.fillStyle = g; const l = 34 * (1 - k * .5); c.fillRect(jp[0] - l, jp[1] - 260, l * 2, 278); c.fillStyle = `rgba(${cor},${.6 * s})`; c.beginPath(); c.ellipse(jp[0], jp[1] + 18, l * 1.3, l * .5, 0, 0, TAU); c.fill(); break; }
       case 'destino': c.globalAlpha = s; c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.ellipse(f.x, f.y + 6, 8 + 12 * s, 5 + 8 * s, 0, 0, TAU); c.stroke(); break;
@@ -3005,7 +3120,7 @@ class Tela {
     for (let by = Math.max(0, y0 >> 3); by <= Math.min((m.h - 1) >> 3, y1 >> 3); by++) for (let bx = Math.max(0, x0 >> 3); bx <= Math.min((m.w - 1) >> 3, x1 >> 3); bx++) c.drawImage(this.bloco(m, bx, by), ox + bx * 8 * T, oy + by * 8 * T, 8 * T, 8 * T);
     const base = () => c.setTransform(this.dpr * S, 0, 0, this.dpr * S, ox * this.dpr, oy * this.dpr); base(); c.lineJoin = 'round';
     // água viva
-    const TM = TEMAS[m.tema]; for (let y = Math.max(0, y0); y < Math.min(m.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(m.w, x1); x++) { const q = m.chao[y * m.w + x]; if (q !== C.agua && q !== C.canal) continue; const h = hash(x, y, 5), f = (agora * .22 + h) % 1; c.fillStyle = q === C.agua && !TM.rio ? '#cfeaff' : TM.agua2; c.globalAlpha = Math.sin(f * Math.PI) * .42; c.beginPath(); c.ellipse(x * U + 8 + f * 32, y * U + 20 + h * 20, 9, 1.8, 0, 0, TAU); c.fill(); if (h > .8 && q === C.canal) { c.beginPath(); c.arc(x * U + 24, y * U + 30, 2 + f * 3, 0, TAU); c.fill(); } } c.globalAlpha = 1;
+    const TM = TEMAS[m.tema]; for (let y = Math.max(0, y0); y < Math.min(m.h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(m.w, x1); x++) { const q = m.chao[y * m.w + x]; if (q !== C.agua && q !== C.canal) continue; const h = hash(x, y, 5), f = (agora * .22 + h) % 1; c.fillStyle = q === C.agua && !TM.rio ? '#cfeaff' : TM.agua2; c.globalAlpha = Math.sin(f * Math.PI) * .42; c.beginPath(); c.ellipse(x * U + 8 + f * 32, y * U + 20 + h * 20, 9, 1.8, 0, 0, TAU); c.fill(); if (h < .35) c.fillRect(x*U+26-f*16,y*U+12+h*20,8,1.5); if (h > .8 && q === C.canal) { c.beginPath(); c.arc(x * U + 24, y * U + 30, 2 + f * 3, 0, TAU); c.fill(); } } c.globalAlpha = 1;
     // poças e avisos no chão
     // aviso e poça vencidos saem sozinhos (o GM e quem só assiste não rodam a regra que os apagava)
     L.avisos = L.avisos.filter(a => t < a.t1 + .6); L.pocas = L.pocas.filter(p => p.ate > t);
@@ -3043,17 +3158,22 @@ class Tela {
   fase(e, x, y, dt, v = 5.4) { const d = Math.hypot(x - (e._x ?? x), y - (e._y ?? y)); e._x = x; e._y = y; e._f = (e._f || 0) + Math.min(d, .5) * v; if (d > .001) e._mov = this.agora; return this.agora - (e._mov || -9) < .09; }
   golpe(e, t, dur) { const k = (t - (e.golpeou ?? -9)) / dur; return k >= 0 && k < 1 ? k : -1; }
   jogador(c, w, j, x, y, t, dt, agora) {
-    const anda = this.fase(j, x, y, dt, 4.6); c.translate((x + .5) * U, (y + .88) * U); const ui = VE.app.ui, v = A.doJogador(ui.aberto === 'visual' ? { ...j, visual: ui.provando.visual } : j), k = this.golpe(j, t, .38); let dir = j.dir; if (k >= 0 && j.miraX != null) dir = Math.abs(j.miraX) >= Math.abs(j.miraY) ? (j.miraX > 0 ? 'r' : 'l') : j.miraY > 0 ? 'b' : 'c'; if (t < j.cascoAte) { c.save(); c.globalAlpha = .35 + Math.sin(agora * 8) * .1; A.elip(c, 0, -24, 26, 34, '#ffd76a', 0); c.restore(); } if (t - (j.levou ?? -9) < .12) c.translate(Math.sin(agora * 90) * 3, 0); c.save(); if (w.gm && j.oculto) { c.globalAlpha *= .48; c.filter='grayscale(1)'; } A.pessoa(c, { ...v, dir, anda, passo: j._f, golpe: k }, agora); c.restore(); if (t < j.cascoAte) { c.lineWidth = 3; c.strokeStyle = '#fff0b8'; c.beginPath(); c.ellipse(0, -24, 26, 34, 0, 0, TAU); c.stroke(); }
+    const anda = this.fase(j, x, y, dt, 4.6); c.translate((x + .5) * U, (y + .88) * U); const ui = VE.app.ui, v = A.doJogador(ui.aberto === 'visual' ? { ...j, visual: ui.provando.visual } : j), k = this.golpe(j, t, .38); let dir = j.dir; if (k >= 0 && j.miraX != null) dir = Math.abs(j.miraX) >= Math.abs(j.miraY) ? (j.miraX > 0 ? 'r' : 'l') : j.miraY > 0 ? 'b' : 'c'; if (t < j.cascoAte) { c.save(); c.globalAlpha = .35 + Math.sin(agora * 8) * .1; A.elip(c, 0, -24, 26, 34, '#ffd76a', 0); c.restore(); } if (t - (j.levou ?? -9) < .12) c.translate(Math.sin(agora * 90) * 3, 0); c.save(); if (w.gm && j.oculto) { c.globalAlpha *= .48; c.filter='grayscale(1)'; } A.pessoa(c, { ...v, ...(v.rei ? {} : A.equipamento(j)), dir, anda, passo: j._f, golpe: k }, agora); c.restore(); if (t < j.cascoAte) { c.lineWidth = 3; c.strokeStyle = '#fff0b8'; c.beginPath(); c.ellipse(0, -24, 26, 34, 0, 0, TAU); c.stroke(); }
   }
   npc(c, w, e, x, y, t, dt, agora) { const anda = this.fase(e, x, y, dt, 4.6), n = VE.NPCS[e.kind]; c.translate((x + .5) * U, (y + .88) * U); A.pessoa(c, { ...A.VISUAIS[n.visual], dir: e.dir, anda, passo: e._f, golpe: -1, fase: e.id * 1.7 }, agora); }
   monstro(c, w, e, x, y, t, dt, agora) {
-    const anda = this.fase(e, x, y, dt, 5), n = e.tam, nasce = Math.min(1, (t - e.nasceu) / .4 + (e.nasceu < 1 ? 1 : 0)); if (e.dir === 'l') e._v = -1; else if (e.dir === 'r') e._v = 1; c.translate((x + n / 2) * U, (y + n) * U - (n > 1 ? 10 : 7)); c.globalAlpha = nasce; const pr = e.preparo && t < e.preparo[1] ? Math.max(0, (t - e.preparo[0]) / (e.preparo[1] - e.preparo[0])) : -1; const lev = t - (e.levou ?? -9); if (lev < .14) { c.translate(Math.sin(agora * 100) * 3, 0); c.scale(1.08, .92); } if (n > 1) c.scale(1.12, 1.12); if (t < (e.lento || 0)) c.filter = 'none';
+    const anda = this.fase(e, x, y, dt, 5), n = e.tam, nasce = Math.min(1, (t - e.nasceu) / .4 + (e.nasceu < 1 ? 1 : 0)); if (e.dir === 'l') e._v = -1; else if (e.dir === 'r') e._v = 1; c.translate((x + n / 2) * U, (y + n) * U - (n > 1 ? 10 : 7)); c.globalAlpha = nasce; const pr = e.preparo && t < e.preparo[1] ? Math.max(0, (t - e.preparo[0]) / (e.preparo[1] - e.preparo[0])) : -1; const lev = t - (e.levou ?? -9); if (lev >= 0 && lev < .19) {
+      const impacto = 1 - lev / .19;
+      c.translate(-(e._v || 1) * impacto * 6, -4*Math.sin(impacto*Math.PI));
+      c.scale(1 + impacto*.17, 1 - impacto*.19);
+      c.fillStyle = '#fff2b3'; c.fillRect(-6,-22,12,2); c.fillRect(-1,-27,2,12);
+    } if (n > 1) c.scale(1.12, 1.12); if (t < (e.lento || 0)) c.filter = 'none';
     A.monstro(c, e.kind, { t: agora + e.id * 1.3, anda, passo: e._f, golpe: this.golpe(e, t, .32), preparo: pr, rola: e.md < .3 && t < e.mt + e.md + .12, vira: e._v || 1, dir: e.dir, furia: e.furia });
     if (t < (e.atordoa || 0)) for (let i = 0; i < 3; i++) { const a = agora * 5 + i * 2.1; A.elip(c, Math.cos(a) * 14, -38 + Math.sin(a) * 4, 3, 3, '#ffd76a', 1.4); } if (pr >= 0) { c.font = '700 26px Fredoka,Arial'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = A.LINHA; const h = n > 1 ? -84 : -46; c.strokeText('!', 0, h); c.fillStyle = '#ff5a48'; c.fillText('!', 0, h); }
   }
   texto(c, s, x, y, cor, tam, peso = 700) { c.font = `${peso} ${tam}px RC,Arial`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = 'rgba(12,16,40,.9)'; c.strokeText(s, x, y); c.fillStyle = cor; c.fillText(s, x, y); }
   nomeNpc(c, w, e, x, y, t) { const n = VE.NPCS[e.kind], X = (x + .5) * U, alto = (A.VISUAIS[n.visual].tam || 1) * 56 + (n.visual === 'bastiao' || n.visual === 'cida' ? 7 : 0), Y = (y + .88) * U - alto; this.texto(c, n.nome, X, Y - 4, '#bfe8ff', 13); const de = n.nome, ms = n.acoes.includes('missoes') ? w.missoesDe(de)[0] : null; if (ms) { const s = w.jog.missoes[ms.id], q = !s ? '!' : s.estado === 'pronta' ? '?' : '…', b = Math.sin(t * 4) * 3; c.font = '700 26px Fredoka,Arial'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = A.LINHA; c.strokeText(q, X, Y - 20 + b); c.fillStyle = q === '…' ? '#b8c4dc' : '#ffd24a'; c.fillText(q, X, Y - 20 + b); } }
-  barra(c, e, x, y, alvo) { const n = e.tam, X = (x + n / 2) * U, Y = (y + n) * U - (n > 1 ? 122 : e.kind === 'morcego' ? 56 : e.kind === 'caranguejo' ? 58 : 50), l = n > 1 ? 92 : 40; const so = e.d.chefe || (e.d.firme && e.caca) || (!alvo && e.vida >= e.max); this.texto(c, e.d.nome, X, so ? Y + 5 : Y - 5, '#ffd9c8', n > 1 ? 15 : 12); if (so) return; c.fillStyle = A.LINHA; c.beginPath(); c.roundRect(X - l / 2 - 2, Y - 2, l + 4, 9, 4); c.fill(); const k = Math.max(0, e.vida / e.max); c.fillStyle = k > .5 ? '#6fd36b' : k > .25 ? '#f2b81c' : '#e2483c'; c.beginPath(); c.roundRect(X - l / 2, Y, Math.max(2, l * k), 5, 2.5); c.fill(); }
+  barra(c, e, x, y, alvo) { const n = e.tam, X = (x + n / 2) * U, Y = (y + n) * U - (n > 1 ? 122 : e.kind === 'cupim' ? 100 : e.kind === 'morcego' ? 56 : e.kind === 'caranguejo' ? 58 : 50), l = n > 1 ? 92 : 40; const so = e.d.chefe || (e.d.firme && e.caca) || (!alvo && e.vida >= e.max); this.texto(c, e.d.nome, X, so ? Y + 5 : Y - 5, '#ffd9c8', n > 1 ? 15 : 12); if (so) return; c.fillStyle = A.LINHA; c.beginPath(); c.roundRect(X - l / 2 - 2, Y - 2, l + 4, 9, 4); c.fill(); const k = Math.max(0, e.vida / e.max); c.fillStyle = k > .5 ? '#6fd36b' : k > .25 ? '#f2b81c' : '#e2483c'; c.beginPath(); c.roundRect(X - l / 2, Y, Math.max(2, l * k), 5, 2.5); c.fill(); }
   // ---------------------------------------------------------- balões de fala. quem: 'eu' ou o id do morador. É só texto pintado, nunca HTML
   falar(quem, txt) { txt = String(txt).replace(/\s+/g, ' ').trim().slice(0, 160); const l = document.getElementById('letreiro'); if (l) l.classList.remove('ver'); if (txt) this.falas.set(quem, { txt, em: performance.now() / 1000, dura: Math.max(4, Math.min(8, 2.5 + txt.length * .05)) }); }
   quebra(c, txt, max) { const r = []; let l = ''; for (let p of txt.split(' ')) { while (c.measureText(p).width > max) { let n = p.length - 1; while (n > 1 && c.measureText(p.slice(0, n)).width > max) n--; if (l) { r.push(l); l = ''; } r.push(p.slice(0, n)); p = p.slice(n); } const q = l ? l + ' ' + p : p; if (l && c.measureText(q).width > max) { r.push(l); l = p; } else l = q; } if (l) r.push(l); return r; }
@@ -3474,7 +3594,7 @@ class Interface {
   }
   minimapa() {
     const w = this.w, j = w.jog, m = w.L.mapa; if (this.miniId !== m.id) { this.miniId = m.id; this.k.lugar.textContent = m.nome; } const c = this.k.mini.getContext('2d'), z = this.zMini(), W = 208, H = 156; c.imageSmoothingEnabled = false; c.fillStyle = '#070c1a'; c.fillRect(0, 0, W, H); const ox = W / 2 - (j.x + .5) * z, oy = H / 2 - (j.y + .5) * z; c.drawImage(this.baseMapa(m.id), ox, oy, m.w * z, m.h * z); this.marcas(c, m.id, ox, oy, z);
-    const o = this.app.objetivo; if (o && o.x != null && !o.bicho) { const X = Math.max(9, Math.min(W - 9, ox + (o.x + .5) * z)), Y = Math.max(9, Math.min(H - 9, oy + (o.y + .5) * z)); c.fillStyle = '#ffd24a'; c.strokeStyle = '#0b1228'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y - 8); c.lineTo(X + 8, Y); c.lineTo(X, Y + 8); c.lineTo(X - 8, Y); c.closePath(); c.fill(); c.stroke(); }
+    const o = this.app.objetivo; if (o && o.x != null ) { const X = Math.max(9, Math.min(W - 9, ox + (o.x + .5) * z)), Y = Math.max(9, Math.min(H - 9, oy + (o.y + .5) * z)); c.fillStyle = '#ffd24a'; c.strokeStyle = '#0b1228'; c.lineWidth = 2; c.beginPath(); c.moveTo(X, Y - 8); c.lineTo(X + 8, Y); c.lineTo(X, Y + 8); c.lineTo(X - 8, Y); c.closePath(); c.fill(); c.stroke(); }
   }
   // mapa grande: o jogo continua rodando atrás. Arrastar, roda do mouse ou dois dedos.
   mapaGrande(abre = !this.k.mapa) {
@@ -3488,6 +3608,14 @@ class Interface {
   pintaMapa() {
     const M = this.k.mapa, j = this.w.jog; if (!M) return; const r = M.cv.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1), W = r.width, H = r.height; if (M.cv.width !== Math.round(W * q) || M.cv.height !== Math.round(H * q)) { M.cv.width = Math.round(W * q); M.cv.height = Math.round(H * q); } if (M.segue) { M.id = j.mapa; M.x = j.x + .5; M.y = j.y + .5; }
     const m = VE.mapa(M.id), c = M.cv.getContext('2d'); M.x = Math.max(0, Math.min(m.w, M.x)); M.y = Math.max(0, Math.min(m.h, M.y)); M.nome.textContent = m.nome; c.setTransform(q, 0, 0, q, 0, 0); c.imageSmoothingEnabled = false; c.fillStyle = '#070c1a'; c.fillRect(0, 0, W, H); const ox = W / 2 - M.x * M.z, oy = H / 2 - M.y * M.z; c.drawImage(this.baseMapa(M.id), ox, oy, m.w * M.z, m.h * M.z); this.marcas(c, M.id, ox, oy, M.z, 1);
+    const alvo=this.app.objetivo;
+    c.font='bold 15px sans-serif'; c.textAlign='center'; c.strokeStyle='#10142a'; c.lineWidth=3;
+    const marca=(x,y,t,cor)=>{
+      const X=ox+(x+.5)*M.z,Y=oy+(y+.5)*M.z+5;
+      c.fillStyle=cor; c.strokeText(t,X,Y); c.fillText(t,X,Y);
+    };
+    for(const a of m.objetos) if(a.runa && !j.abriu[a.id]) marca(a.x,a.y,['','O','C','L','★'][a.runa],'#8dfaff');
+    if(M.id===j.mapa && alvo?.x!=null) marca(alvo.x,alvo.y,'◆','#ffd24a');
   }
   // ficha do personagem: abre embaixo da barra, sem parar o jogo
   ficha(abre = this.k.ficha.hidden) { const k = this.k; if (abre && k.mapa) this.mapaGrande(false); k.ficha.hidden = !abre; k.est.setAttribute('aria-expanded', String(!!abre)); this.hud.classList.toggle('com-ficha', !!abre); if (abre) { delete this.cache.ficha; this.pintaFicha(); } }
@@ -3696,7 +3824,17 @@ class Interface {
     if (e.chave === 'vip') return this.vip(); if (e.chave === 'missoes') return this.quadro_(); if (e.chave === 'sininhos') { const p = w.conta.parede; return this.abrir('parede', this.painel('Parede dos Sininhos', 'Cada um segurou uma queda até quebrar', p.length ? h('div', { cls: 'paredes' }, p.slice().reverse().map(q => h('div', {}, tela(30, 30, c => A.sino(c, 15, 16, 1.2, '#c9a35a', 1)), h('span', {}, h('strong', {}, q.nome), h('br'), `${VE.VOCACOES[q.voc].nome}, nível ${q.nivel}`)))) : h('p', { style: 'font-size:17px' }, 'Nenhum sininho quebrado seu por aqui. Continue assim.'))); }
     const [a, b] = T[e.chave] || ['', '']; this.abrir('placa', h('div', { cls: 'fala', style: 'grid-template-columns:1fr' }, h('h3', {}, a), h('p', {}, b), h('div', { cls: 'bots' }, but('Fechar', () => this.fechar(), 'forte', { 'data-foco': 1 }))));
   }
-  quadro_() { const j = this.w.jog; this.abrir('missoes', this.painel('Quadro de Caçadas', 'Aceite falando com quem pediu', h('div', { cls: 'lista' }, VE.MISSOES.map(m => { const s = j.missoes[m.id]; return h('div', { cls: 'linha' }, h('p', {}, h('strong', {}, m.nome), m.texto, h('br'), h('span', { cls: 'preco' }, !s ? `Fale com ${m.de}` : s.estado === 'feita' ? 'Feita ✓' : s.estado === 'pronta' ? `Pronta! Volte para ${m.de}` : m.tipo === 'matar' ? `Em andamento: ${s.n} de ${m.qtd}` : 'Em andamento'))); })))); }
+  quadro_(diario=false) {
+    const j=this.w.jog, d=this.w.diario(), dia=d.hoje;
+    const extras=diario ? [
+      h('h3',{},'Tarefas • renovam à meia-noite de Brasília'),
+      h('p',{},'Caça • '+dia.caca+'/8 monstros (50 XP, 40 pratas). Coleta • '+dia.selos.length+'/3 selos de placas diferentes (35 XP, 30 pratas). Coleta paga automaticamente.'),
+      dia.paga ? h('p',{},'Caça paga ✓') : but('Receber prêmio da caça',()=>{this.cmd({tipo:'resgatarCaca'});this.quadro_(true);},'forte',{disabled:dia.caca<8}),
+      h('h3',{},'Enigmas • toque as placas de oeste, centro e leste na ordem da pista. Errou? Recomece.'),
+      ...Object.entries(VE.ENIGMAS).map(([id,e])=>h('p',{},h('strong',{},VE.MAPAS[id].nome+' • '+(j.abriu['eco_'+id+'_3']?'Baú aberto ✓':(d.ecos[id]||0)+'/3')),h('br'),e.pista+' '+e.pontos.map((p,i)=>['Oeste','Centro','Leste','Baú'][i]+' ('+p.join(', ')+')').join(' · '))),
+      h('h3',{},'Missões • conclua os pedidos de cada morador em ordem')
+    ] : [];
+     this.abrir('missoes', this.painel(diario?'Diário':'Quadro de Caçadas', 'Aceite falando com quem pediu', h('div', { cls: 'lista' }, ...extras, VE.MISSOES.map(m => { const s = j.missoes[m.id]; return h('div', { cls: 'linha' }, h('p', {}, h('strong', {}, (m.nivel?'Nv. '+m.nivel+' • ':'')+m.nome), m.texto, h('br'), h('span', { cls: 'preco' }, !s ? `Fale com ${m.de}` : s.estado === 'feita' ? 'Feita ✓' : s.estado === 'pronta' ? `Pronta! Volte para ${m.de}` : m.tipo === 'matar' ? `Em andamento: ${s.n} de ${m.qtd}` : 'Em andamento'))); })))); }
 
   // ================================================================ bolsa e personagem
   // quanto a peça muda em relação à que está no corpo, no mesmo lugar: (+2) verde, (−2) vermelho. Igual ou de outra vocação: nada
@@ -3836,8 +3974,9 @@ class Interface {
   }
   menu(aba='Personagem') {
     const w=this.w,j=w.jog,o=this.app.save.opcoes;
+    if(aba==='Diário') return this.quadro_(true);
     if(aba==='Mochila') return this.bolsa();
-    const nav=w.gm?['Personagem','Conta','Ajuda']:['Personagem','Mochila','Magias','Auto Hunt','Conta','Ajuda'];
+    const nav=w.gm?['Personagem','Conta','Ajuda']:['Personagem','Mochila','Diário','Magias','Auto Hunt','Conta','Ajuda'];
     const acoes=(...itens)=>h('div',{cls:'acoesMenu'},itens);
     let corpo,retrato;
     if(aba==='Personagem'){
@@ -3988,7 +4127,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '29 (30/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '31 (30/12)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
@@ -4040,10 +4179,10 @@ const app = VE.app = {
     const npc = nome => { const [k, x, y] = VE.MAPAS.vau.npcs.find(([k]) => VE.NPCS[k].nome === nome); const e = L.id === 'vau' && L.ents.find(q => q.kind === k); return e ? [e.x, e.y] : [x, y]; };
     if (this.guia) { const [x, y] = npc(this.guia); if (L.id === 'vau' && Math.hypot(x - j.x, y - j.y) < 4) this.guia = null; else return ate('Comprar equipamento', 'Fale com o Tonho, na Forja, em Vau.', 'vau', x, y); }
     if (j.perdida) return ate('Recupere a sua bolsa', `Está em: ${VE.MAPAS[j.perdida.mapa].nome}. Some às 5h.`, j.perdida.mapa, j.perdida.x, j.perdida.y);
-    let ativa = null; for (const m of VE.MISSOES) { const s = j.missoes[m.id]; if (s && s.estado === 'pronta') return ate(m.nome, `Pronta! Volte para ${m.de === 'Lia' ? 'a' : 'o'} ${m.de}.`, 'vau', ...npc(m.de)); if (s && s.estado === 'ativa' && !ativa) ativa = m; }
-    if (!ativa) { for (const de of ['Nico', 'Lia']) if (w.missoesDe(de)[0]) return ate('Próxima caçada', `Fale com ${de === 'Lia' ? 'a' : 'o'} ${de}, em Vau.`, 'vau', ...npc(de)); return { titulo: 'Caça livre', txt: 'O Papo-de-Ferro volta a cada amanhecer.' }; }
+    let ativa = null; for (const m of VE.MISSOES) { const s = j.missoes[m.id]; if (s && s.estado === 'pronta') return ate(m.nome, `Pronta! Fale com ${m.de}.`, 'vau', ...npc(m.de)); if (s && s.estado === 'ativa' && !ativa) ativa = m; }
+    if (!ativa) { for (const de of ['Nico', 'Lia', 'Dona Nair', 'Bastião']) if (w.missoesDe(de)[0]) return ate('Próxima caçada', `Fale com ${de}, em Vau.`, 'vau', ...npc(de)); return { titulo: 'Caça livre', txt: 'O Papo-de-Ferro volta a cada amanhecer.' }; }
     if (ativa.tipo === 'entregar') { const o = VE.mapa('esgoto1').objetos.find(o => o.id === 'pano'); return ate(ativa.nome, 'Ache o baú nos Canos Rasos.', 'esgoto1', o.x, o.y); }
-    const mapa = ORDEM.slice(1).find(id => VE.MAPAS[id].spawns.some(s => s[0] === ativa.alvo)); let alvo = null; if (mapa === L.id) { let b = 99; for (const e of L.ents) if (e.kind === ativa.alvo) { const d = w.dist(e, j.x, j.y); if (d < b) { b = d; alvo = e; } } } const s = j.missoes[ativa.id]; const r = ate(ativa.nome, ativa.alvo === 'jacare' ? 'Vença o Papo-de-Ferro no covil.' : `${VE.MONSTROS[ativa.alvo].nome}: ${s.n} de ${ativa.qtd}`, mapa, alvo && alvo.x, alvo && alvo.y); r.bicho = mapa === L.id; return r;
+    const mapa = [...ORDEM.slice(1),'cupinzeiro','fundo'].find(id => VE.MAPAS[id].spawns.some(s => s[0] === ativa.alvo)); const ponto=VE.MAPAS[mapa].spawns.find(p=>p[0]===ativa.alvo); let alvo = {x:ponto[1],y:ponto[2]}; if (mapa === L.id) { let b = 99; for (const e of L.ents) if (e.kind === ativa.alvo) { const d = w.dist(e, j.x, j.y); if (d < b) { b = d; alvo = e; } } } const s = j.missoes[ativa.id]; const r = ate(ativa.nome, ativa.alvo === 'jacare' ? 'Vença o Papo-de-Ferro no covil.' : `${VE.MONSTROS[ativa.alvo].nome}: ${s.n} de ${ativa.qtd}`, mapa, alvo && alvo.x, alvo && alvo.y); r.bicho = mapa === L.id; return r;
   },
   seta(t) { const o = this.objetivo, w = this.mundo; if (!o || o.x == null || w.jog.fase !== 'vivo') return; const T = this.tela, c = T.c, [jx, jy] = w.pos(w.jog, t), dx = o.x - jx, dy = o.y - jy, d = Math.hypot(dx, dy); if (d < 3.2) return; const X = T.ox + (jx + .5) * T.T, Y = T.oy + (jy + .4) * T.T, a = Math.atan2(dy, dx), r = T.T * 1.45 + Math.sin(performance.now() / 180) * 4; c.save(); c.setTransform(T.dpr, 0, 0, T.dpr, 0, 0); c.translate(X + Math.cos(a) * r, Y + Math.sin(a) * r); c.rotate(a); c.beginPath(); c.moveTo(13, 0); c.lineTo(-7, -10); c.lineTo(-2, 0); c.lineTo(-7, 10); c.closePath(); c.fillStyle = '#ffd24a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#141a33'; c.lineJoin = 'round'; c.stroke(); c.restore(); },
   // aba escondida: o navegador não desenha, mas o mundo continua pelo relógio
