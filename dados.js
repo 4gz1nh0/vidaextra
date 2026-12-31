@@ -14,12 +14,12 @@ window.VIDA_EXTRA = {
   nico: { nivel: 7, vida: 4, vidaMaxima: 120 },
 
   votacao: {
-    fecha: "2026-12-31T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Nome ou lutar?",
-    contexto: "A corrente puxa o pai para o fundo, e só leva quem tem nome.",
+    fecha: "2027-01-01T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Voltar ou descer?",
+    contexto: "O pai está solto, e atrás do cadeado há uma porta onde a dívida mora.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "NOME", cor: "coral", texto: "O pai sobe livre, mas o Nico fica na corrente no lugar dele." },
-      { palavra: "LUTAR", cor: "azul", texto: "O Nico continua solto para lutar, mas o pai nunca vai saber que ele é o filho." }
+      { palavra: "VOLTAR", cor: "coral", texto: "O Nico leva o pai para casa, mas a dívida sobe atrás dos dois." },
+      { palavra: "DESCER", cor: "azul", texto: "O Nico acaba com a dívida, mas o poço fecha e o pai volta sozinho." }
     ]
   },
 
@@ -91,10 +91,18 @@ window.VIDA_EXTRA = {
     {
       parte: 9, titulo: "Eu deixei ela cair", capa: "img/capa-9.webp",
       resumo: "O Nico salva o filhote, desce atrás do pai e descobre que ele está vivo.",
-      opcoes: ["NOME", "LUTAR"], venceu: "",      // vazio = votação aberta
+      opcoes: ["NOME", "LUTAR"], venceu: "LUTAR",
       instagram: "https://www.instagram.com/reel/DhlkhKcO_t2/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7725205041635675399",
       youtube: "https://www.youtube.com/shorts/Bs3RvCL8bcY"
+    },
+    {
+      parte: 10, titulo: "Joguei fora o meu nome", capa: "img/capa-10.webp",
+      resumo: "Sem nome, o Nico desce até o fundo do poço e abre o cadeado que prendia o pai.",
+      opcoes: ["VOLTAR", "DESCER"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/DhoJKrJhfEb/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7725575880038239496",
+      youtube: "https://www.youtube.com/shorts/6hfHOgaDRos"
     }
   ],
 
