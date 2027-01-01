@@ -14,12 +14,12 @@ window.VIDA_EXTRA = {
   nico: { nivel: 7, vida: 4, vidaMaxima: 120 },
 
   votacao: {
-    fecha: "2027-01-01T12:00:00-03:00",       // horário de Recife/Brasília
-    pergunta: "Voltar ou descer?",
-    contexto: "O pai está solto, e atrás do cadeado há uma porta onde a dívida mora.",
+    fecha: "2027-01-02T12:00:00-03:00",       // horário de Recife/Brasília
+    pergunta: "Aceitar ou recusar?",
+    contexto: "O pai oferece um nome novo, e uma corrente já entrou por baixo da porta.",
     opcoes: [                                  // "imagem" é opcional
-      { palavra: "VOLTAR", cor: "coral", texto: "O Nico leva o pai para casa, mas a dívida sobe atrás dos dois." },
-      { palavra: "DESCER", cor: "azul", texto: "O Nico acaba com a dívida, mas o poço fecha e o pai volta sozinho." }
+      { palavra: "ACEITAR", cor: "coral", texto: "O pai dá um nome novo ao Nico, mas a dívida enxerga e leva ele para a casa dela." },
+      { palavra: "RECUSAR", cor: "azul", texto: "A dívida não acha o Nico, mas engole a casa e os dois fogem de Vau para sempre." }
     ]
   },
 
@@ -99,10 +99,18 @@ window.VIDA_EXTRA = {
     {
       parte: 10, titulo: "Joguei fora o meu nome", capa: "img/capa-10.webp",
       resumo: "Sem nome, o Nico desce até o fundo do poço e abre o cadeado que prendia o pai.",
-      opcoes: ["VOLTAR", "DESCER"], venceu: "",      // vazio = votação aberta
+      opcoes: ["VOLTAR", "DESCER"], venceu: "VOLTAR",
       instagram: "https://www.instagram.com/reel/DhoJKrJhfEb/",
       tiktok: "https://tiktok.com/@agjunior.ia/video/7725575880038239496",
       youtube: "https://www.youtube.com/shorts/6hfHOgaDRos"
+    },
+    {
+      parte: 11, titulo: "Meu pai não me conhece", capa: "img/capa-11.webp",
+      resumo: "Depois do empate, o desempate foi VOLTAR: o Nico leva o pai para casa e a dívida vai atrás.",
+      opcoes: ["ACEITAR", "RECUSAR"], venceu: "",      // vazio = votação aberta
+      instagram: "https://www.instagram.com/reel/DhquKB7xqWb/",
+      tiktok: "https://tiktok.com/@agjunior.ia/video/7725947208922680597",
+      youtube: "https://www.youtube.com/shorts/3GLTb8jXi64"
     }
   ],
 
