@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1530">
@@ -451,6 +450,9 @@ VE.MONSTROS = {
 };
 
 // bichos da Mata Fechada (VIP): mais fortes que os da mesma espécie na Floresta, com a MESMA experiência, pratas e saque. VIP não dá vantagem
+Object.defineProperty(VE.MONSTROS,'vagalume',{value:{
+  nome:'Vaga-lume do Nível',nivel:1,vida:1,atq:0,def:0,xp:0,pratas:[0,0],dinheiro:0,loot:[],vel:1,alcance:0,ritmo:1,visao:0,raio:0
+}});
 VE.MONSTROS.nevoa = {...VE.MONSTROS.fiandeira, nome:'Fiandeira da Névoa', nivel:14, vida:300, atq:31, def:7, visao:4};
 VE.MONSTROS.espinho = {...VE.MONSTROS.breu, nome:'Queixada de Espinhos', nivel:17, vida:385, atq:38, def:9, visao:4};
 
@@ -2137,6 +2139,14 @@ VE.caca = {
   // ------------------------------------------------------------ o que chega
   chegou(d) {
     this.ouvi = performance.now();
+    if(d.t==='cacaNivel'){
+      const w=VE.app.mundo;
+      if(w?.jog && w.jog.nivel<VE.NIVEL_MAX){
+        w.darXp(VE.xpPara(w.jog.nivel)-w.jog.xp);
+        VE.app.eventos();
+      }
+      return;
+    }
     if (d.t === 'cacaPremio') { const w = VE.app.mundo; if (w && w.jog && VE.MONSTROS[d.kind]) { w.premio(d.kind, d.xp); VE.app.eventos(); } return; }
     if (d.m !== this.mapa || !this.w || this.w !== VE.app.mundo) return; if (d.t === 'cacaTudo') { this.tudo(d); return VE.app.eventos(); } const L = this.L(); if (!L || !this.pronta || d.t !== 'caca') return;
     for (const [q, ...r] of d.e) { const f = this['r_' + q]; if (f) f.call(this, this.w, L, ...r); if (this.w !== VE.app.mundo || !this.pronta) return; } VE.app.eventos();
@@ -2615,6 +2625,18 @@ A.doJogador = j => {
 // o: {t, anda, passo, golpe 0..1|-1, preparo 0..1, vira (-1 esquerda, 1 direita), dir, furia}
 const olho = (c, x, y, r, cor = '#ffe27a', px = 0) => { elip(c, x, y, r, r, cor, 1.5); c.fillStyle = '#12131c'; c.beginPath(); c.arc(x + px, y, r * .5, 0, TAU); c.fill(); };
 const M = A.MONSTROS = {
+  vagalume(c,o) {
+    sombra(c,9);
+    c.translate(0,-22+3*Math.sin(o.t*5));
+    for(const x of [-8,8]){
+      c.fillStyle='#acfaff';
+      c.beginPath(); c.ellipse(x,-5,5,9,x/10,0,7); c.fill();
+    }
+    c.shadowColor='#ffdc36'; c.shadowBlur=16;
+    c.fillStyle='#fff781'; c.beginPath(); c.arc(0,2,8,0,7); c.fill();
+    c.shadowBlur=0; c.fillStyle=LN;
+    for(const x of [-4,2]) c.fillRect(x,-1,2,4);
+  },
   rato(c, o) { // anda dentro de uma caneca
     const p = o.anda ? Math.sin(o.passo * 1.4) : 0, b = Math.abs(p) * 2; sombra(c, 14); c.scale(o.vira, 1);
     c.beginPath(); c.moveTo(-12, -9); c.bezierCurveTo(-24, -6, -20, -22 + Math.sin(o.t * 5) * 3, -28, -19); c.lineWidth = 5; c.strokeStyle = LN; c.stroke(); c.lineWidth = 2.6; c.strokeStyle = '#e59a92'; c.stroke();
@@ -3486,9 +3508,9 @@ class Interface {
       this.abrir('gm',this.painel(label,null,h('form',{on:{submit:e=>{e.preventDefault();enviarTexto();}}},campo,but('Enviar',enviarTexto,'forte'))));
       campo.focus();
     };
-    const lista=()=>this.abrir('gm',this.painel('Invocar','Até 20 vivos por 10 minutos',h('div',{cls:'lista'},
+    const lista=()=>this.abrir('gm',this.painel('Invocar','Até 20 vivos · /limpar remove todos',h('div',{cls:'lista'},
       but('Limpar invocados',()=>{enviar('/limpar');this.fechar();},'perigo'),
-      Object.entries(VE.MONSTROS).map(([id,m])=>but(m.nome,()=>{
+      [['vagalume',VE.MONSTROS.vagalume],...Object.entries(VE.MONSTROS)].map(([id,m])=>but(m.nome,()=>{
         const cidade=w.jog.mapa==='vau';
         if(cidade && !confirm('Invocar '+m.nome+' na cidade, onde pode atacar jogadores?')) return;
         enviar('/invocar '+id+(cidade?' confirmar':'')); this.fechar();
