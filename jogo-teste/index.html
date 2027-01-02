@@ -318,6 +318,10 @@ body:not(.toque) #usar::after{content:"E";margin-left:8px;border:2px solid #1c14
 .doca .detalhe{font-size:14.5px}.doca .detalhe strong{font-size:16px}.doca .dica{font-size:14px}.linha.op p{font-size:14.5px}.linha.op strong{font-size:16px}.negocio{font-size:15px}
 body:has(#exige) #recados div:not(:last-child){display:none}
 .linha em.compara,.detalhe em.compara,.negocio em.compara{display:inline!important;font-size:15px}.compara::before{content:"▲ ";font-size:11px}.compara.pior::before{content:"▼ "}
+#cond #em-perigo{min-height:0;background:#5a1620;box-shadow:0 0 0 1.5px #ff8d78 inset;padding:0 4px;animation:alerta 1.2s infinite alternate}#cond #em-perigo[hidden]{display:none}#cond #em-perigo canvas{width:18px;height:18px}@keyframes alerta{to{background:#a3262b}}
+.emPerigo{display:flex;align-items:center;gap:12px;margin-bottom:8px}.emPerigo canvas{flex:none}.emPerigo p{margin:0}
+.acoesMenu .sairJogo{background:#8e2f2a;color:#fff}
+#cond #zona-segura{background:#1d5a3c;color:#eafff0;padding:0 7px 0 4px;gap:4px;white-space:nowrap}#cond #zona-segura[hidden]{display:none}#cond #zona-segura canvas{width:17px;height:17px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -468,6 +472,8 @@ VE.PASSO = { base: 2.5, porNivel: .03, rua: 1.25, diagonal: 2 }; // quadros por 
 // fuga: abaixo desta parte da vida foge do jogador (chefe não). vel e teto: mais lento que qualquer jogador (2,5). acuado: segundos lutando quando não tem para onde ir
 VE.BICHO = { coleira: 12, area: 6, folga: 2, fuga: { vida: .15, vel: .7, teto: 1.6, acuado: 3 } };
 // parado: minutos sem nenhuma ação até sair sozinho; aviso: segundos de contagem na tela; calmo: segundos sem apanhar para contar como fora de perigo
+// em perigo: segundos de jogo depois do último golpe (dado ou levado) até poder sair do jogo ou trocar de personagem. Entrar em zona segura (dentro das casas da cidade) encerra na hora
+VE.PERIGO = 120;
 VE.AFK = { parado: 15, aviso: 60, calmo: 10 };
 VE.DINHEIRO = .7;
 VE.MONSTROS = {
@@ -923,6 +929,7 @@ VE.mapa = id => {
     const o = { i, tipo, x, y, w: 1, h: 1, ...e }; m.objetos.push(o);
     if (o.solido) for (let b = 0; b < o.h; b++) for (let a = 0; a < o.w; a++) m.solido[(y + b) * w + x + a] = 1;
   });
+  m.zona = (x, y) => { const p = m.seguro && m.predioEm(x, y); return !!p && !p.fechada; }; // zona segura: dentro de qualquer casa aberta da cidade (templo, lojas, depósito, sala de treino)
   m.predioEm = (x, y) => m.predios.find(p => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null;
   // Áreas de chegada compartilhadas, inclusive a primeira casa de saída.
   const entradas = [m.dado.chegada, m.dado.renascer, ...Object.values(VE.MAPAS)
@@ -1158,7 +1165,7 @@ class Mundo {
     Object.assign(j, { alvo: null, fuga: null, fugaEm: 0, caminho: null, rumo: null, querDir: null, guarda: null, segurou: null, noPortal: null, empurrou: 0, meta: null, bate: 0, espera: [0, 0, 0], grupo: {}, beber: 0, bloqs: 0, bloqT: 0, cascoAte: 0, ultimoGolpe: -99, fase: 'vivo', persegue: true });
     { const e = dados.tempos || {}; j.beber = e.beber || 0; j.cascoAte = e.casco || 0; j.espera = [0, 1, 2].map(i => (e.espera && e.espera[i]) || 0); j.grupo = { ...e.grupo }; this.pontosSalvos = dados.pontos || null; delete j.tempos; delete j.pontos; }
     const pos = !!j.renascer; delete j.renascer; if (pos) { j.mapa = 'vau'; [j.x, j.y] = VE.MAPAS.vau.renascer; j.fx = j.x; j.fy = j.y; }
-    j.fraco = j.fraco || 0; j.visto = j.visto || {}; for (const k in j.visto) if (typeof j.visto[k] === 'string') j.visto[k] = VE.deB64(j.visto[k], VE.mapa(k)); j.vistoN = 0;
+    j.perigo = Math.max(0, Math.min(VE.PERIGO, +j.perigo || 0)); j.fraco = j.fraco || 0; j.visto = j.visto || {}; for (const k in j.visto) if (typeof j.visto[k] === 'string') j.visto[k] = VE.deB64(j.visto[k], VE.mapa(k)); j.vistoN = 0;
     const L = this.lugar(j.mapa);
     if (this.solido(L, j.x, j.y)) { [j.x, j.y] = L.mapa.dado.chegada || [5, 5]; j.fx = j.x; j.fy = j.y; }
     if (pos) { j.vida = this.vidaMax(); j.folego = this.folegoMax(); } else if (j.vida != null) j.vida = Math.max(1, Math.min(j.vida, this.vidaMax()));
@@ -1584,7 +1591,9 @@ class Mundo {
   // tatu fechado na bola (golpe marcado no chão): nenhum golpe entra até ele rolar
   fechado(L, m) { return !!m.d.fecha && L.avisos.some(a => a.dono === m.id && this.t >= a.t0 && this.t < a.t1); }
   ferirMonstro(L, m, mult = 1, extra = {}) {
+    if (this.zona()) return;
     if (this.auto && (m.d.chefe || !this.dentroAuto(m.x, m.y) || !this.ve(L, this.jog.x, this.jog.y, m.x, m.y))) return;
+    this.brigou();
     if (m.vida > 0 && this.fechado(L, m)) { this.ev('fechado', { x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2 }); return; }
     if (m.vida <= 0) return; const j = this.jog, crit = this.rnd() < .06; let n = this.ataque() * this.voc().mult * mult * (.65 + this.rnd() * .7) * (crit ? 1.6 : 1) * (j.fraco > 0 ? VE.MORTE.fracoDano : 1) - m.d.def * (.4 + this.rnd() * .5); n = Math.max(1, Math.round(n));
     const bruto = n;
@@ -1619,7 +1628,7 @@ class Mundo {
   ferirJogador(n, m, golpe, mordida) {
     if (this.auto && m) (this.auto.bateu ||= {})[m.id] = this.t;
     if (this.gm) return;
-    const j = this.jog; if (j.fase !== 'vivo' || this.t < (j.trava || 0)) return; n = n * (.7 + this.rnd() * .6) - this.defesa() * (.3 + this.rnd() * .3); let bl = false;
+    const j = this.jog; if (j.fase !== 'vivo' || this.t < (j.trava || 0)) return; if (this.zona(j)) return; this.brigou(); n = n * (.7 + this.rnd() * .6) - this.defesa() * (.3 + this.rnd() * .3); let bl = false;
     if (mordida) { if (this.t - j.bloqT >= 2) { j.bloqT = this.t; j.bloqs = 0; } if (j.bloqs < VE.BLOQUEIOS) { j.bloqs++; n -= this.bloqueio() * this.rnd(); this.treinar('defesa', 1); bl = j.equip.escudo && n <= 0; } }
     n *= this.voc().resiste; if (this.t < j.cascoAte) n *= .4; if (bl) { j.ultimoGolpe = this.t; this.ev('bloqueio', { x: j.x, y: j.y }); if (m && !j.alvo && m.vida > 0) j.alvo = m.id; return; } n = Math.max(1, Math.round(n));
     j.vida -= n; j.ultimoGolpe = this.t; j.levou = this.t; this.ev('ferido', { n, x: j.x, y: j.y, golpe: !!golpe, por: m && m.kind });
@@ -1629,7 +1638,7 @@ class Mundo {
   // chamado no instante da morte, antes de qualquer aviso na tela. O jogo troca por uma função que grava na hora
   aoMorrer() { this.ev('salvar'); }
   morrer(m) {
-    const j = this.jog, L = this.L, por = m ? VE.MONSTROS[m.kind].nome : 'o esgoto'; j.vida = 0; j.alvo = null; j.caminho = null; j.rumo = null; j.querDir = null; j.meta = null; L.avisos.length = 0;
+    const j = this.jog, L = this.L, por = m ? VE.MONSTROS[m.kind].nome : 'o esgoto'; j.vida = 0; j.perigo = 0; j.alvo = null; j.caminho = null; j.rumo = null; j.querDir = null; j.meta = null; L.avisos.length = 0;
     const p = VE.penaMorte(j); if (p.antiga) { const { mapa, ...s } = p.antiga; this.soltar(this.lugar(mapa), s); }
     if (p.sino) { this.conta.parede.push({ nome: j.nome, voc: j.voc, nivel: j.nivel }); if (this.conta.parede.length > 30) this.conta.parede.shift(); }
     const [x, y] = VE.MAPAS.vau.renascer; this.lugar('vau'); j.mapa = 'vau'; j.x = j.fx = x; j.y = j.fy = y; j.mt = -9; j.dir = 'b'; j.vida = this.vidaMax(); j.folego = this.folegoMax(); j.espera = [0, 0, 0]; j.grupo = {}; j.fome = Math.max(j.fome, 180); j.fase = 'morto';
@@ -1726,6 +1735,7 @@ class Mundo {
       if (p) this.c_consumir(p, j);
     }
     const distancia = m => this.dist(m, j.x, j.y);
+    if (!a.rota && this.zona(j)) return this.pararAuto('Zona segura não é lugar de caça.');
     const valido = m => m.tipo === 'm' && !m.d.chefe && m.vida > 0 && this.dentroAuto(m.x, m.y)
       && distancia(m) <= (a.rota ? Math.min(a.raio, 11) : 11) && !(a.ignora?.[m.id] > this.t) && this.ve(L, j.x, j.y, m.x, m.y);
     let m = L.ents.find(e => e.id === j.alvo && valido(e));
@@ -1859,6 +1869,7 @@ class Mundo {
   passoJogador(L, j, dt) {
     // vida e mana voltam devagar, dentro ou fora de luta; comida acelera; na cidade, o dobro
     const max = this.vidaMax(), rg = this.voc().regen, k = (j.fome > 0 ? 1 : 1 / VE.FOME.lento) * (L.mapa.seguro ? 2 : 1) * (j.fraco > 0 ? VE.MORTE.fracoRegen : 1) * dt; j.vida = Math.min(max, j.vida + k / rg.vida); j.folego = Math.min(this.folegoMax(), j.folego + k / rg.mana);
+    if (j.perigo > 0) { j.perigo = this.zona(j) ? 0 : Math.max(0, j.perigo - dt); if (!j.perigo) { this.aviso('Você está em segurança. Já pode sair do jogo.', 'verde'); this.ev('salvar'); } }
     if (j.fraco > 0) { j.fraco = Math.max(0, j.fraco - dt); if (!j.fraco) this.aviso('A fraqueza passou.', 'verde'); }
     if (j.fome > 0) { j.fome = Math.max(0, j.fome - dt); if (!j.fome) this.aviso('Você está com fome. Vida e mana quase não voltam.'); }
     const m = j.alvo && L.ents.find(e => e.id === j.alvo); if (j.alvo && (!m || this.dist(m, j.x, j.y) > 11)) j.alvo = null;
@@ -1878,7 +1889,7 @@ class Mundo {
     }
     if (m && this.t >= j.bate) {
       const v = this.voc(), tr = this.tiro(); if (this.dist(m, j.x, j.y) <= tr.alcance && this.ve(L, j.x, j.y, m.x, m.y)) {
-        j.bate = this.t + v.ritmo; j.golpeou = this.t; if (!this.andando(j)) this.virar(j, m.x + (m.tam - 1) / 2 - j.x, m.y + (m.tam - 1) / 2 - j.y); j.miraX = m.x + (m.tam - 1) / 2 - j.x; j.miraY = m.y + (m.tam - 1) / 2 - j.y;
+        j.bate = this.t + v.ritmo; j.golpeou = this.t; this.brigou(); if (!this.andando(j)) this.virar(j, m.x + (m.tam - 1) / 2 - j.x, m.y + (m.tam - 1) / 2 - j.y); j.miraX = m.x + (m.tam - 1) / 2 - j.x; j.miraY = m.y + (m.tam - 1) / 2 - j.y;
         const cx = m.x + (m.tam - 1) / 2, cy = m.y + (m.tam - 1) / 2; let at = .13; if (v.alcance > 1) { at = .08 + .045 * Math.hypot(cx - j.x, cy - j.y); this.ev('tiro', { x: j.x, y: j.y, x2: cx, y2: cy, kind: tr.kind, dur: at }); }
         const forca = tr.mult; if (tr.kind === 'flecha') this.gastarFlecha(); if (tr.kind === 'fogo') { j.folego -= v.custoTiro; this.treinar('magia', v.custoTiro); }
         this.ev('golpe', { voc: j.voc }); this.depois(at, () => { if (L.ents.includes(m)) this.ferirMonstro(L, m, forca); });
@@ -1934,7 +1945,12 @@ class Mundo {
     m.acuado = this.t + F.acuado; return false;
   }
   // alguém atrás do jogador, golpe marcado no chão ou dano recente
-  emPerigo() { const j = this.jog, L = this.L; return j.fase === 'vivo' && (L.avisos.length > 0 || this.t - j.ultimoGolpe < VE.AFK.calmo || L.ents.some(e => e.caca && e.presa === j)); }
+  // golpe dado ou levado: recomeça a contagem. Ela só anda com o jogo aberto e vai no save: fechar a aba não zera
+  zona(j = this.jog) { return !!(j && j.mapa && VE.mapa(j.mapa).zona(j.x, j.y)); } // zona segura: ninguém bate nem apanha
+  brigou() { const j = this.jog; if (!j || this.gm || j.fase !== 'vivo' || this.zona()) return; if (!(j.perigo > 0) && j.dicas && !j.dicas.perigo) { j.dicas.perigo = 1; this.aviso('Em perigo: para sair do jogo, entre em uma casa da cidade ou fique um tempo sem lutar.'); } j.perigo = VE.PERIGO; }
+  // segundos que faltam para poder sair (0: pode)
+  preso() { const j = this.jog; return !j || this.gm || j.fase !== 'vivo' ? 0 : Math.ceil(j.perigo || 0); }
+  emPerigo() { const j = this.jog, L = this.L; return j.fase === 'vivo' && (j.perigo > 0 || L.avisos.length > 0 || this.t - j.ultimoGolpe < VE.AFK.calmo || L.ents.some(e => e.caca && e.presa === j)); }
   // a caminho de casa: não morde, cura (menos o chefe) e só para no ponto. Se ficar preso e ninguém estiver vendo, reaparece no ponto (é o mesmo bicho, nunca outro)
   voltar(L, m, js) {
     if (this.t < m.pensa) return; if (!m.rota || !m.rota.length) m.rota = this.caminho(L, m, (x, y) => cheb(x, y, ...m.casa) <= 1, 9999);
@@ -1981,7 +1997,7 @@ class Mundo {
   // ------------------------------------------------------------ salvar
   tempos(j) { const f = v => Math.max(0, Math.round(((v || 0) - this.t) * 10) / 10), g = {}; for (const k in j.grupo) if (f(j.grupo[k])) g[k] = f(j.grupo[k]); return { beber: f(j.beber), casco: f(j.cascoAte), espera: j.espera.map(f), grupo: g }; }
   retrato() { // parte do estado que vai para o save
-    const j = this.jog; let jog = null; if (j) { jog = {}; for (const k of ['pid', 'mortes', 'nome', 'voc', 'visual', 'modoAtaque', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'fraco', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.tempos = this.tempos(j); jog.pontos = this.retratoPontos(); jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
+    const j = this.jog; let jog = null; if (j) { jog = {}; for (const k of ['pid', 'mortes', 'nome', 'voc', 'visual', 'modoAtaque', 'nivel', 'xp', 'pratas', 'vidaExtra', 'mapa', 'x', 'y', 'dir', 'vida', 'folego', 'bolsa', 'equip', 'missoes', 'abriu', 'mortos', 'perdida', 'fraco', 'perigo', 'chefeDia', 'tempo', 'dicas', 'fome', 'pericias', 'atalhos', 'municao']) jog[k] = j[k]; jog.tempos = this.tempos(j); jog.pontos = this.retratoPontos(); jog.visto = Object.fromEntries(Object.entries(j.visto).map(([k, v]) => [k, VE.paraB64(v)])); }
     return JSON.parse(JSON.stringify({ hora: this.hora, conta: this.conta, jogador: jog, chao: this.chaoParaSave(), limpoEm: this.limpoEm }));
   }
 }
@@ -2912,6 +2928,13 @@ A.icone = (c, id) => {
   }
   c.restore();
 };
+// escudo, centro em 0,0, cerca de 20 de lado. Rachado e em brasa: perigo. Verde com um sininho: zona segura
+A.escudo = (c, k, perigo) => {
+  const corpo = e => { c.beginPath(); c.moveTo(-8.6 + e, -8.4 + e); c.lineTo(8.6 - e, -8.4 + e); c.lineTo(8.6 - e, .6); c.quadraticCurveTo(8 - e, 7 - e * .6, 0, 11 - e * 1.3); c.quadraticCurveTo(-8 + e, 7 - e * .6, -8.6 + e, .6); c.closePath(); };
+  c.save(); c.scale(k, k); c.lineJoin = 'round'; corpo(0); forma(c, perigo ? '#d7deea' : '#f2b81c', 1.6); corpo(2.4); c.fillStyle = perigo ? '#7d8aa3' : '#2f8f5b'; c.fill();
+  if (perigo) { c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(-6.2, -6, 5.2, 7); c.beginPath(); c.moveTo(1.5, -10); c.lineTo(-2, -3.6); c.lineTo(2, -1); c.lineTo(-1.6, 4); c.lineTo(1, 6.4); c.lineTo(0, 11.5); c.strokeStyle = '#3a0d12'; c.lineWidth = 4; c.stroke(); c.strokeStyle = '#ff4a35'; c.lineWidth = 1.9; c.stroke(); c.beginPath(); c.moveTo(2, -1); c.lineTo(5.6, .4); c.moveTo(-1.6, 4); c.lineTo(-4.6, 3); c.lineWidth = 1.3; c.stroke(); }
+  else { c.fillStyle = '#fff6da'; c.beginPath(); c.moveTo(-4, 3.2); c.quadraticCurveTo(-2.8, 1.8, -2.8, -1); c.quadraticCurveTo(-2.6, -4, 0, -4.2); c.quadraticCurveTo(2.6, -4, 2.8, -1); c.quadraticCurveTo(2.8, 1.8, 4, 3.2); c.closePath(); c.fill(); c.beginPath(); c.arc(0, 4.6, 1.3, 0, TAU); c.fill(); }
+  c.restore(); };
 A.saco = (c, raro, t) => { sombra(c, 11, 0, 0); if (raro) { const g = c.createRadialGradient(0, -8, 1, 0, -8, 26); g.addColorStop(0, `rgba(255,215,106,${.6 + Math.sin(t * 5) * .2})`); g.addColorStop(1, 'rgba(255,215,106,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -8, 26, 0, TAU); c.fill(); } c.beginPath(); c.moveTo(-5, -14); c.quadraticCurveTo(-15, -2, -8, 0); c.lineTo(8, 0); c.quadraticCurveTo(15, -2, 5, -14); c.closePath(); forma(c, raro ? '#d9a441' : '#a5713f', 2); poli(c, [[-6, -19], [6, -19], [4, -14], [-4, -14]], raro ? '#f2cf6a' : '#c99559', 1.8); };
 A.bolsaPerdida = (c, t) => { sombra(c, 16); const g = c.createRadialGradient(0, -12, 1, 0, -12, 34); g.addColorStop(0, 'rgba(255,215,106,.5)'); g.addColorStop(1, 'rgba(255,215,106,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -12, 34, 0, TAU); c.fill(); cx(c, -14, -20, 28, 20, 5, '#8a5a34', 2.2); cx(c, -15, -24, 30, 11, 4, '#a5713f', 2.2); A.sino(c, 0, -12, .8, '#f2b81c', 1); };
 })();
@@ -3119,7 +3142,7 @@ class Tela {
   fazLuz(r, g, b) { const c = novo(128, 128), x = c.getContext('2d'), q = x.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, `rgba(${r},${g},${b},1)`); q.addColorStop(.45, `rgba(${r},${g},${b},.72)`); q.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = q; x.fillRect(0, 0, 128, 128); return c; }
   medir(forcar) {
     const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, this.maxDpr); if (!forcar && w === this.w && h === this.h && dpr === this.dpr) return;
-    this.w = w; this.h = h; this.dpr = dpr; const linhas = Math.max(7.6, Math.min(11, h / 62)); const t = Math.max(34, h / (h < 520 ? 8.4 : linhas)); this.px = Math.round(t * dpr); this.T = this.px / dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); this.blocos.clear(); this.sprites.clear(); this.predios.clear(); this.escuro = novo(w / 4, h / 4);
+    this.w = w; this.h = h; this.dpr = dpr; const linhas = Math.max(7.6, Math.min(11, h / 62)); const t = Math.max(34, h / (h < 520 ? 8.4 : linhas)); this.px = Math.round(t * dpr); this.T = this.px / dpr; this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr); this.blocos.clear(); this.sprites.clear(); this.predios.clear(); this.esp = null; this.escuro = novo(w / 4, h / 4);
   }
   // ---------------------------------------------------------- chão (pintado uma vez por bloco de 8x8)
   bloco(m, bx, by) {
@@ -3198,7 +3221,7 @@ class Tela {
     }
     if (t === C.ponte) for (const s of [-1, 1]) if ([C.agua, C.canal].includes(this.ch(m, x + s, y))) { c.fillStyle = '#5a3d24'; c.fillRect(s < 0 ? X - 2 : X + U - 4, Y, 6, U + .5); }
     if (t === C.grama) { const G = TEMAS[m.tema].grama; c.fillStyle = G ? G[0] : '#64a566'; const v = q => q === C.rua || q === C.praca || q === C.terra; for (let i = 0; i < 5; i++) { const o = i * 10 + 2; if (v(this.ch(m, x, y + 1))) { c.beginPath(); c.ellipse(X + o + 2, Y + U, 6, 4 + hash(x, i, 2) * 3, 0, 0, TAU); c.fill(); } if (v(N)) { c.beginPath(); c.ellipse(X + o + 2, Y, 6, 3 + hash(x, i, 3) * 3, 0, 0, TAU); c.fill(); } for (const s of [-1, 1]) if (v(this.ch(m, x + s, y))) { c.beginPath(); c.ellipse(s < 0 ? X : X + U, Y + o + 2, 3 + hash(y, i, 4) * 3, 6, 0, 0, TAU); c.fill(); } } }
-    if ([C.madeira, C.templo].includes(t)) { const p = m.predioEm(x, y); if (p && y === p.y + p.h - 1) { c.fillStyle = '#a8402f'; c.beginPath(); c.roundRect(X + 5, Y + 14, U - 10, 24, 3); c.fill(); c.fillStyle = '#d9784a'; c.fillRect(X + 8, Y + 18, U - 16, 3); c.fillRect(X + 8, Y + 31, U - 16, 3); } }
+    if ([C.madeira, C.templo].includes(t)) { const p = m.predioEm(x, y); if (p && m.seguro && y === p.y + p.h - 2 && p.portas.includes(x)) { c.save(); c.translate(X + U / 2, Y + U / 2); c.globalAlpha = .9; c.fillStyle = 'rgba(47,143,91,.35)'; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill(); c.strokeStyle = '#2f8f5b'; c.lineWidth = 2; c.stroke(); A.escudo(c, 1.15); c.restore(); } if (p && y === p.y + p.h - 1) { c.fillStyle = '#a8402f'; c.beginPath(); c.roundRect(X + 5, Y + 14, U - 10, 24, 3); c.fill(); c.fillStyle = '#d9784a'; c.fillRect(X + 8, Y + 18, U - 16, 3); c.fillRect(X + 8, Y + 31, U - 16, 3); } }
   }
   // ---------------------------------------------------------- telhados
   predio(p) {
@@ -3419,7 +3442,7 @@ class Tela {
     }
   }
   // vida e mana em cima da cabeça: o que falta fica escuro
-  barrasJogador(c, w, j, x, y) { const X = (x + .5) * U, Y = (y + .88) * U - 78; this.texto(c, j.nome, X, Y - 6, '#fff6da', 13); this.barrasVida(c, X, Y, [[j.vida, w.vidaMax()], [j.folego, w.folegoMax()]], this.rastroVida(this.minha ||= {}, Math.min(1, j.vida / w.vidaMax()))); }
+  barrasJogador(c, w, j, x, y) { const X = (x + .5) * U, Y = (y + .88) * U - 78; this.texto(c, j.nome, X, Y - 6, '#fff6da', 13); if (w.preso()) { if (!this.esp) { const z = this.px / U * 1.0; this.esp = novo(24 * z, 24 * z); const q = this.esp.getContext('2d'); q.setTransform(z, 0, 0, z, 12 * z, 12 * z); A.escudo(q, .9, 1); } c.drawImage(this.esp, X - c.measureText(j.nome).width / 2 - 24, Y - 22, 21, 21); } this.barrasVida(c, X, Y, [[j.vida, w.vidaMax()], [j.folego, w.folegoMax()]], this.rastroVida(this.minha ||= {}, Math.min(1, j.vida / w.vidaMax()))); }
   barrasVida(c, X, Y, [vida, mana], r = 0) { const l = 46; c.fillStyle = A.LINHA; c.beginPath(); c.roundRect(X - l / 2 - 2, Y - 2, l + 4, 15, 4); c.fill(); for (const [[v, max], cor, fundo] of [[vida, '#ef5546', '#4a1a20'], [mana, '#4fa8ee', '#16304e']]) { c.fillStyle = fundo; c.fillRect(X - l / 2, Y, l, 5); if (r && cor === '#ef5546') { c.fillStyle = '#fff3d6'; c.fillRect(X - l / 2, Y, l * r, 5); } c.fillStyle = cor; c.fillRect(X - l / 2, Y, l * Math.max(0, Math.min(1, v / max)), 5); Y += 6; } }
   sombras(w, m, jx, jy, t, agora) {
     const c = this.c, noite = m.tema === 'cidade' ? w.noite * .6 : m.tema === 'mata' ? m.escuro + w.noite * .22 : m.escuro; if (noite <= .01) return; const e = this.escuro, x = e.getContext('2d'), q = e.width / this.w, T = this.T * q, ox = this.ox * q, oy = this.oy * q; const dentro = m.predioEm(w.jog.x, w.jog.y);
@@ -3552,7 +3575,7 @@ class Interface {
   formAcesso(modo, usuario = '') {
     const n = VE.nuvem, novo = modo === 'criar', u = this.campo('usuario', 'Usuário', 'text', 'username', 14), s = this.campo('senha', 'Senha', 'password', novo ? 'new-password' : 'current-password', 128), s2 = novo && this.campo('senha2', 'Repita a senha', 'password', 'new-password', 128), em = novo && n.email && this.campo('email', 'Email (para recuperar a conta)', 'email', 'email', 254); if (!novo) u.value = usuario;
     const v = !n.sess && n.temProgresso(this.app.save) && this.app.save.jogador;
-    const f = this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, [n.dentro && but('Cancelar', () => this.abreAcesso(''), '', { id: 'acesso-volta' }), !novo && but('Esqueci a senha', () => this.recupera(), 'elo', { id: 'esqueci' })]);
+    const f = this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; if (this.w?.preso()) return 'Você ainda não está em segurança. Entre em uma casa da cidade ou fique um tempo sem lutar.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, [n.dentro && but('Cancelar', () => this.abreAcesso(''), '', { id: 'acesso-volta' }), !novo && but('Esqueci a senha', () => this.recupera(), 'elo', { id: 'esqueci' })]);
     return { modo, email: n.email, no: h('div', { id: 'acesso' }, h('div', { cls: 'abas' }, but('Entrar', () => this.abreAcesso('entrar'), novo ? '' : 'on', { id: 'aba-entrar' }), but('Criar conta', () => this.abreAcesso('criar'), novo ? 'on' : '', { id: 'aba-criar' })),
       novo && v ? h('p', { id: 'vai-junto', cls: 'nota' }, `${v.nome}, nível ${v.nivel}, vai junto para a conta nova.`) : !novo && n.sess && !n.dentro ? h('p', { cls: 'nota' }, 'Digite a senha para continuar. O progresso daqui está guardado.') : null, f,
       novo ? h('p', { cls: 'nota' }, 'O usuário aparece no chat: não use o seu nome completo. Não use a senha de outro lugar. ' + (n.email ? 'Vamos mandar um link para confirmar o email. Ele não aparece para ninguém. ' : '') + 'Ao criar a conta, você concorda com os ', this.elo('termos de uso', 'termos'), ' e com a ', this.elo('política de privacidade', 'privacidade'), '.') : null) };
@@ -3561,10 +3584,10 @@ class Interface {
     const n = VE.nuvem, l = n.contas(), ocupado = n.trocando || n.buscando; if (!l.length) return null;
     return h('div', { id: 'contas' }, h('small', {}, l.length > 1 ? 'Conta (toque para trocar)' : 'Conta'), h('div', { cls: 'chips' }, l.map(c => { const on = !!n.sess && n.sess.conta === c.conta; return h('span', { cls: 'chip' + (on && !(this.acesso && n.dentro) ? ' on' : ''), 'data-conta': c.usuario },
       but(h('b', {}, c.usuario, !c.token && h('small', {}, 'pede a senha')), async () => {
-        if (on) return this.abreAcesso(n.dentro ? '' : 'entrar', c.usuario); if (!c.token) return this.abreAcesso('entrar', c.usuario);
+        if (!on && this.barraPerigo()) return; if (on) return this.abreAcesso(n.dentro ? '' : 'entrar', c.usuario); if (!c.token) return this.abreAcesso('entrar', c.usuario);
         try { const m = await n.trocarConta(c.conta); if (m) this.nota(m); } catch (e) { this.nota(e.message); }
       }, 'usar', { disabled: ocupado, 'aria-pressed': String(on) }),
-      but('esquecer', () => this.confirma(`Esquecer ${c.usuario}?`, 'A conta sai deste aparelho, mas não é apagada. Para voltar, entre com a senha.', 'Esquecer', async () => { if (on && this.w) this.app.sair(); const ok = await n.esquecer(c.conta); this.personagens(); if (!ok) this.nota('A última parte do progresso ficou guardada neste aparelho. Ela sobe quando você entrar de novo nessa conta.'); }, () => this.personagens()), 'esq', { disabled: ocupado, 'aria-label': 'Esquecer ' + c.usuario + ' neste aparelho' })); }),
+      but('esquecer', () => this.confirma(`Esquecer ${c.usuario}?`, 'A conta sai deste aparelho, mas não é apagada. Para voltar, entre com a senha.', 'Esquecer', async () => { if (on && this.barraPerigo()) return; if (on && this.w) this.app.sair(); const ok = await n.esquecer(c.conta); this.personagens(); if (!ok) this.nota('A última parte do progresso ficou guardada neste aparelho. Ela sobe quando você entrar de novo nessa conta.'); }, () => this.personagens()), 'esq', { disabled: ocupado, 'aria-label': 'Esquecer ' + c.usuario + ' neste aparelho' })); }),
       n.dentro && but('+ Outra conta', () => this.abreAcesso('entrar'), 'mais', { id: 'outra-conta', disabled: ocupado })));
   }
   // um toque no cartão entra no jogo com aquele personagem
@@ -3579,10 +3602,10 @@ class Interface {
       return but([b ? b.cv : h('i', { cls: 'novo' }, '+'), h('span', {}, p.nome || j?.nome || 'Novo personagem', h('small', {}, sub)), h('em', {}, acao)], () => this.jogarCom(p), 'aventureiro' + (rei ? ' gm' : ''), { id: eu ? (treina ? 'voltar-treino' : j || rei ? 'continuar' : 'jogar') : null, 'data-foco': eu, 'data-nome': p.nome, 'aria-pressed': String(eu), disabled: ocupado });
     });
     const podeMais = lista.filter(p => p.id !== 'gm').length < 4 && lista[0].nome && !tr;
-    return { des, no: h('div', { cls: 'aventureiros' }, nos, podeMais && but([h('i', { cls: 'novo' }, '+'), h('span', {}, 'Criar personagem', h('small', {}, 'Até 4 por conta'))], () => { if (this.w) this.app.fecha(''); this.criar(true); }, 'aventureiro cria', { id: 'criar-personagem', disabled: ocupado })) };
+    return { des, no: h('div', { cls: 'aventureiros' }, nos, podeMais && but([h('i', { cls: 'novo' }, '+'), h('span', {}, 'Criar personagem', h('small', {}, 'Até 4 por conta'))], () => { if (this.barraPerigo()) return; if (this.w) this.app.fecha(''); this.criar(true); }, 'aventureiro cria', { id: 'criar-personagem', disabled: ocupado })) };
   }
   async jogarCom(p) {
-    const n = VE.nuvem, app = this.app, eu = p.id === n.chave; if (n.trocando || n.buscando) return; if (this.w && eu && !n.inativo) return this.fechar(); if (eu && n.sess.treino) return n.voltarTreino(); app.telaCheia();
+    const n = VE.nuvem, app = this.app, eu = p.id === n.chave; if (n.trocando || n.buscando) return; if (this.w && eu && !n.inativo) return this.fechar(); if (this.barraPerigo()) return; if (eu && n.sess.treino) return n.voltarTreino(); app.telaCheia();
     if (!eu || n.inativo) { try { if (!await n.trocar({ id: p.id })) { if (n.dentro) this.nota('Não deu para buscar este personagem agora. Tente de novo.'); return; } } catch (e) { return this.nota(e.message); } }
     if (app.mundo) return; if (n.gm) return this.moderar(); if (app.save.jogador) app.continuar(); else this.criar();
   }
@@ -3593,16 +3616,24 @@ class Interface {
     if (this.acesso) return { des: [], nos: [this.faixaContas(), this.acesso.no] }; n.listar(); const c = this.cartoes(tela_);
     return { des: c.des, nos: [this.faixaContas(), h('p', { cls: 'guia' }, 'Toque em um personagem para jogar'), c.no, h('p', { id: 'sit', cls: n.estado }, n.trocando ? 'Salvando e trocando…' : this.sitNuvem())] };
   }
+  // em perigo ninguém sai. true: barrou e avisou
+  barraPerigo() {
+    const w = this.w; if (!w || !w.preso()) return false; const a = w.auto; if (this.aberto === 'perigo') return true;
+    this.abrir('perigo', this.painel('Você ainda não está em segurança', null, [h('div', { cls: 'emPerigo' }, tela(44, 44, c => { c.translate(22, 22); A.escudo(c, 1.9, 1); }), h('p', {}, 'Não dá para sair agora. Entre no Templo do Sino, no Depósito ou em uma loja de Vau: lá dentro é zona segura e você pode sair na hora. Ou fique um tempo sem lutar.')),
+      a && h('p', { cls: 'erro', id: 'perigo-auto' }, 'O Auto Hunt está ligado e continua lutando.'),
+      h('div', { cls: 'bots c' }, a && but('Desligar Auto Hunt', () => { w.pararAuto(); this.fechar(); this.barraPerigo(); }, 'perigo', { id: 'perigo-desliga' }), but('Continuar jogando', () => this.fechar(), 'forte', { id: 'perigo-ok' }))])); return true;
+  }
+  sairDoJogo() { if (!this.barraPerigo()) this.app.sair(); }
   personagens() {
     if (!this.w) return this.titulo(); const r = this.blocoContas('personagens');
     this.abrir('personagens', this.painel('Personagens e contas', 'O jogo salva sozinho ao trocar', r.nos, { id: 'escolha' })); r.des.forEach(b => b.pinta());
   }
   contaDentro() {
     const n = VE.nuvem, v = () => this.volta(), er = h('p', { cls: 'erro' }); const faz = async (b, fn) => { b.disabled = true; er.textContent = ''; try { await fn(); } catch (e) { er.textContent = e.message; } b.disabled = false; };
-    this.abrir('conta', this.painel(n.sess.usuario, 'Sua conta', [h('p', { id: 'sit' }, this.sitNuvem()), er, h('div', { cls: 'botoes' }, but('Salvar agora', () => { if (this.w) this.app.salvar(); if (n.estado === 'fora') n.estado = ''; n.sincroniza(); }, 'forte', { id: 'c-salvar' }), n.email && but('Email', () => this.emailConta(), '', { id: 'c-email' }), but('Código de recuperação', () => this.reserva(), '', { id: 'c-reserva' }), but('Termos e privacidade', () => this.termos(), '', { id: 'c-termos' }), but('Trocar a senha', () => this.trocaSenha()), but('Sair da conta', e => this.confirma('Sair da conta?', 'O jogo salva na nuvem antes de sair. Depois é só entrar de novo.', 'Sair', async () => { if (this.w) this.app.sair(); const ok = await n.sair(); if (!ok) this.confirma('Você saiu sem conexão', 'A última parte do progresso ficou guardada neste aparelho. Ela sobe quando você entrar de novo aqui.', 'Entendi', () => this.titulo(), () => this.titulo()); }, () => this.conta()), '', { id: 'c-sair' }), but('Excluir a conta', () => this.excluiConta(), 'perigo')), this.suporte()])); this.fecharCom(v);
+    this.abrir('conta', this.painel(n.sess.usuario, 'Sua conta', [h('p', { id: 'sit' }, this.sitNuvem()), er, h('div', { cls: 'botoes' }, but('Salvar agora', () => { if (this.w) this.app.salvar(); if (n.estado === 'fora') n.estado = ''; n.sincroniza(); }, 'forte', { id: 'c-salvar' }), n.email && but('Email', () => this.emailConta(), '', { id: 'c-email' }), but('Código de recuperação', () => this.reserva(), '', { id: 'c-reserva' }), but('Termos e privacidade', () => this.termos(), '', { id: 'c-termos' }), but('Trocar a senha', () => this.trocaSenha()), but('Sair da conta', e => this.barraPerigo() || this.confirma('Sair da conta?', 'O jogo salva na nuvem antes de sair. Depois é só entrar de novo.', 'Sair', async () => { if (this.barraPerigo()) return; if (this.w) this.app.sair(); const ok = await n.sair(); if (!ok) this.confirma('Você saiu sem conexão', 'A última parte do progresso ficou guardada neste aparelho. Ela sobe quando você entrar de novo aqui.', 'Entendi', () => this.titulo(), () => this.titulo()); }, () => this.conta()), '', { id: 'c-sair' }), but('Excluir a conta', () => this.excluiConta(), 'perigo')), this.suporte()])); this.fecharCom(v);
   }
   trocaSenha() { const a = this.campo('senha', 'Senha atual', 'password', 'current-password', 128), b = this.campo('nova', 'Senha nova', 'password', 'new-password', 128); this.abrir('senha', this.painel('Trocar a senha', 'Os outros aparelhos saem da conta', this.formulario([a, b], 'Trocar', async () => { await VE.nuvem.trocarSenha(a.value, b.value); this.conta(); }))); this.fecharCom(() => this.conta()); }
-  excluiConta() { if (this.w) this.app.sair(); const a = this.campo('senha', 'Senha', 'password', 'current-password', 128); this.abrir('excluir', this.painel('Excluir a conta', 'Não dá para desfazer', [h('p', {}, 'Somem do servidor a conta, o email e o progresso na nuvem. Se houver dias de VIP, eles se perdem.'), this.formulario([a], 'Excluir de vez', async () => { await VE.nuvem.excluir(a.value); })])); this.fecharCom(() => this.conta()); }
+  excluiConta() { if (this.barraPerigo()) return; if (this.w) this.app.sair(); const a = this.campo('senha', 'Senha', 'password', 'current-password', 128); this.abrir('excluir', this.painel('Excluir a conta', 'Não dá para desfazer', [h('p', {}, 'Somem do servidor a conta, o email e o progresso na nuvem. Se houver dias de VIP, eles se perdem.'), this.formulario([a], 'Excluir de vez', async () => { await VE.nuvem.excluir(a.value); })])); this.fecharCom(() => this.conta()); }
   // ------------------------------------------------------------ email (só aparece se o servidor tiver o envio ligado)
   suporte() { return h('p', { cls: 'nota suporte' }, 'Precisa de ajuda? ', h('a', { href: 'mailto:' + VE.SUPORTE }, VE.SUPORTE)); }
   // abrindo: o pedido que aparece ao abrir o jogo enquanto o email não estiver confirmado. Sempre dá para deixar para depois
@@ -3756,7 +3787,9 @@ class Interface {
     k.usar = h('button', { type: 'button', id: 'usar', hidden: true, on: { click: () => this.app.usarPerto(), pointerdown: e => { if (e.pointerType === 'touch') { VE.som.iniciar(); this.app.usarPerto(); } } } }); k.rec = h('div', { id: 'recados', role: 'status' }); k.let = h('div', { id: 'letreiro' }); k.pegos = h('div', { id: 'pegos', role: 'log', 'aria-label': 'Itens pegos' }); k.insp = h('div', { id: 'inspeciona', hidden: true }); k.chI = h('i'); k.fome = h('span', { cls: 'c' }); k.flechas = h('span', { cls: 'c', hidden: w.jog.voc !== 'mata' }, tela(20, 20, c => { c.translate(10, 10); c.scale(.5, .5); A.icone(c, 'flecha'); }), h('b')); k.fraco = h('span', { cls: 'c fraco', hidden: true, title: 'Você caiu sem o sininho: bate menos e recupera vida e mana mais devagar' }); k.modo = but('Combate: ' + w.jog.modoAtaque, () => this.cmd({ tipo: 'modoAtaque' }), 'c', { id: 'modo-ataque', title: 'Mudar movimento ao atacar' });
     k.auto = but('Auto Hunt', () => this.app.gravando ? this.fimMarcacao() : w.auto ? w.pararAuto() : this.painelAuto(), 'c', { id: 'auto-hunt' });
 
-    k.cond = h('div', { id: 'cond' }, k.modo, k.auto, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
+    k.perigo = but([tela(20, 20, c => { c.translate(10, 10); A.escudo(c, .88, 1); })], () => this.barraPerigo(), 'c', { id: 'em-perigo', hidden: true, title: 'Em perigo: não dá para sair do jogo', 'aria-label': 'Em perigo' });
+    k.zona = h('span', { cls: 'c', id: 'zona-segura', hidden: true }, tela(18, 18, c => { c.translate(9, 8.4); A.escudo(c, .78); }), 'Zona segura');
+    k.cond = h('div', { id: 'cond' }, k.perigo, k.zona, k.modo, k.auto, k.fome, k.flechas, k.fraco); k.chefe = h('div', { id: 'chefe', hidden: true }, k.chN = h('span'), h('div', { cls: 'barra' }, k.chI));
     k.dir = h('div', { id: 'zona', cls: 'toca' }, h('div', { id: 'direcional' }, h('i'))); el.append(k.dir, est, k.extra, k.cond, k.missao, canto, h('div', { id: 'barra' }, k.barra.map(q => q.b)), h('div', { id: 'acoes' }, k.magias.map(q => q.b), bater), k.usar, k.ficha, k.faixa, this.montarChat() || '', k.party = h('div', { id: 'party', hidden: true }), k.convite = h('div', { id: 'convite', role: 'alert', hidden: true }), k.jog = h('div', { id: 'jogador', role: 'dialog', hidden: true }), k.pegos, k.insp, k.rec, k.chefe, k.let); this.app.entrada.direcional(k.dir); this.miniId = null; this.bases = {}; this.cache = {}; el.classList.remove('com-ficha'); this.partyMudou();
     el.classList.toggle('gm',!!w.gm);
     if (w.gm) el.append(this.barraGM());
@@ -3831,13 +3864,15 @@ class Interface {
       h('div', { cls: 'lista' }, ops.map(([v, n, d]) => h('button', { type: 'button', cls: 'linha op' + (ig(v, at) ? ' on' : ''), 'data-op': v.item, on: { click: () => { VE.som.tocar('clique'); poe(v); } } }, this.desenhoAtalho(v), h('p', {}, h('strong', {}, n), d))), h('button', { type: 'button', cls: 'linha op', 'data-op': 'vazio', on: { click: () => poe(null) } }, h('p', {}, h('strong', {}, 'Deixar vazio'), `Tira o atalho ${pos + 1}`)))]));
   }
   novidades(voltou) {
-    const l = (a, b) => h('div', { cls: 'linha' }, h('p', {}, h('strong', {}, a), b)), j = this.w.jog; this.abrir('novidades', this.painel('O jogo mudou', voltou ? `${j.nome} voltou de pé, no nível ${j.nivel}` : 'Seu caçador, seus itens e suas missões continuam', [h('div', { cls: 'lista' }, voltou && l('Bem-vindo de volta', 'O sino chamou o seu último caçador. O nome, a vocação e o nível voltaram. A aparência, a bolsa e as missões não tinham sido guardadas, então recomeçam. O baú está como você deixou.'), l('Party com amigos', 'Toque em outro jogador (ou botão esquerdo) para ver quem é, adicionar aos amigos e chamar para a party. Em party, experiência, pratas e itens se dividem por igual entre quem está perto e lutando.'), l('O saque é de quem pegar', 'Sem party, a bolsa do bicho cai no chão, todos veem e quem chegar primeiro leva.'), l('Dinheiro vale mais', 'Os bichos soltam menos pratas e bem menos equipamento, e os preços das lojas subiram. O que você já tem continua seu.'), l('Jogue coisas pelo chão', 'Arraste o que está no chão, ao lado do boneco, para até 5 passos. Parede barra.'), l('Baús', 'Cada caçador abre cada baú uma vez. Eles não ficam mais abertos.'), l('Sala de Treino', 'Na cidade, fale com o Mestre Anselmo. O treino com o jogo fechado é para quem é VIP.'), l('A Toca dos Tatus abriu', 'O lugar da Parte 1 da série. Desça o buraco da praça e, na mesma sala dos Canos Rasos, use a entrada da toca. A partir do nível 4. O tatu fecha e nenhum golpe entra: saia da frente, espere ele rolar e bata.'), l('A Floresta de Vau abriu', 'Saia pelo portão leste, depois da Guarda Inês. É caça para níveis 8 a 14.'), l('Ninguém mais sai de cena', 'Você sempre volta no templo. Mas cair tem preço.'), l('Com o sininho inteiro', 'Não perde nada. O sininho quebra no seu lugar.'), l('Com o sininho quebrado', `Perde ${VE.MORTE.xp * 100}% da experiência total, a bolsa e as pratas ficam no local, cada item equipado tem ${VE.MORTE.item * 100}% de chance de cair, e você passa ${VE.MORTE.fraco / 60} minutos fraco. Até o nível ${VE.MORTE.protegido}, a experiência e o equipado estão a salvo.`), l('Visual', 'Na cidade, abra o menu e toque em Visual: cabelo, pele, roupa e cores. É só aparência.'), l('Peso', 'Agora tudo pesa. Quem já passava do limite não perde nada, só não pega mais. O baú não tem limite de peso.'), l('Conserto', `Fale com a Irmã Bento, no templo: ${VE.SININHO.pratas} pratas ou ${VE.SININHO.pecas} Lascas de Bronze.`)), h('div', { cls: 'bots c', style: 'margin-top:10px' }, but('Entendi', () => this.fechar(), 'forte', { id: 'entendi', 'data-foco': 1 }))]));
+    const l = (a, b) => h('div', { cls: 'linha' }, h('p', {}, h('strong', {}, a), b)), j = this.w.jog; this.abrir('novidades', this.painel('O jogo mudou', voltou ? `${j.nome} voltou de pé, no nível ${j.nivel}` : 'Seu caçador, seus itens e suas missões continuam', [h('div', { cls: 'lista' }, voltou && l('Bem-vindo de volta', 'O sino chamou o seu último caçador. O nome, a vocação e o nível voltaram. A aparência, a bolsa e as missões não tinham sido guardadas, então recomeçam. O baú está como você deixou.'), l('Party com amigos', 'Toque em outro jogador (ou botão esquerdo) para ver quem é, adicionar aos amigos e chamar para a party. Em party, experiência, pratas e itens se dividem por igual entre quem está perto e lutando.'), l('O saque é de quem pegar', 'Sem party, a bolsa do bicho cai no chão, todos veem e quem chegar primeiro leva.'), l('Dinheiro vale mais', 'Os bichos soltam menos pratas e bem menos equipamento, e os preços das lojas subiram. O que você já tem continua seu.'), l('Jogue coisas pelo chão', 'Arraste o que está no chão, ao lado do boneco, para até 5 passos. Parede barra.'), l('Baús', 'Cada caçador abre cada baú uma vez. Eles não ficam mais abertos.'), l('Sala de Treino', 'Na cidade, fale com o Mestre Anselmo. O treino com o jogo fechado é para quem é VIP.'), l('A Toca dos Tatus abriu', 'O lugar da Parte 1 da série. Desça o buraco da praça e, na mesma sala dos Canos Rasos, use a entrada da toca. A partir do nível 4. O tatu fecha e nenhum golpe entra: saia da frente, espere ele rolar e bata.'), l('A Floresta de Vau abriu', 'Saia pelo portão leste, depois da Guarda Inês. É caça para níveis 8 a 14.'), l('Ninguém mais sai de cena', 'Você sempre volta no templo. Mas cair tem preço.'), l('Com o sininho inteiro', 'Não perde nada. O sininho quebra no seu lugar.'), l('Com o sininho quebrado', `Perde ${VE.MORTE.xp * 100}% da experiência total, a bolsa e as pratas ficam no local, cada item equipado tem ${VE.MORTE.item * 100}% de chance de cair, e você passa ${VE.MORTE.fraco / 60} minutos fraco. Até o nível ${VE.MORTE.protegido}, a experiência e o equipado estão a salvo.`), l('Em perigo', 'O escudo rachado aparece quando você bate ou apanha. Com ele, não dá para sair nem trocar de personagem. Dentro do Templo, do Depósito e das lojas é zona segura: o perigo acaba na hora. Ou fique um tempo sem lutar.'), l('Visual', 'Na cidade, abra o menu e toque em Visual: cabelo, pele, roupa e cores. É só aparência.'), l('Peso', 'Agora tudo pesa. Quem já passava do limite não perde nada, só não pega mais. O baú não tem limite de peso.'), l('Conserto', `Fale com a Irmã Bento, no templo: ${VE.SININHO.pratas} pratas ou ${VE.SININHO.pecas} Lascas de Bronze.`)), h('div', { cls: 'bots c', style: 'margin-top:10px' }, but('Entendi', () => this.fechar(), 'forte', { id: 'entendi', 'data-foco': 1 }))]));
   }
   poe(chave, val, fn) { if (this.cache[chave] !== val) { this.cache[chave] = val; fn(val); } }
   quadro() {
     const w = this.w, j = w.jog, k = this.k; if (!k) return; const vm = w.vidaMax(), fm = w.folegoMax(), vv = Math.max(0, Math.ceil(j.vida));
     this.poe('v', vv + '/' + vm, s => { k.sv.textContent = s; k.iv.style.transform = `scaleX(${vv / vm})`; k.bv.classList.toggle('baixa', vv < vm * .25); }); this.poe('f', Math.floor(j.folego) + '/' + fm, s => { k.sf.textContent = s; k.ifo.style.transform = `scaleX(${j.folego / fm})`; }); this.poe('x', j.xp + ':' + j.nivel, () => { k.ix.style.transform = `scaleX(${j.xp / VE.xpPara(j.nivel)})`; k.nv.textContent = j.nivel; });
     this.poe('e', j.vidaExtra, n => { const c = k.extraC.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 30, 30); A.sino(c, 15, 16, 1.25, n ? '#f2b81c' : '#7b8297', !n); if (n) A.coracao(c, 15, 16, .62, '#e2483c'); k.extraT.textContent = `${n}/1`; k.extra.title = n ? 'Sininho inteiro: a próxima queda não custa nada' : 'Sininho quebrado: a Irmã Bento conserta, no templo'; k.extra.classList.toggle('gasta', !n); }); this.poe('p', j.pratas, n => { k.pratas.textContent = `${n} pratas`; });
+    this.poe('zs', !w.gm && w.zona(), n => { k.zona.hidden = !n; });
+    this.poe('pg', !!w.preso(), n => { k.perigo.hidden = !n; });
     this.poe('fr', Math.ceil(j.fraco), n => { k.fraco.hidden = !n; k.fraco.textContent = `Fraco ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; });
     const a = w.auto;
     const g = this.app.gravando; this.poe('auto', g ? 'Parar marcação' : !a ? 'Auto Hunt' : a.ativo ? 'Parar ' + this.tempoAuto(a.saldo - performance.now()) : 'Cancelar…', txt => {
@@ -3989,7 +4024,7 @@ class Interface {
     if (!n.dentro || VE.presenca.v < 4) return sem(); so('Conferindo…', 'Um instante.'); let v; try { v = await n.pede('GET', '/api/save'); } catch { if (this.aberto === 'treino') sem(); return; } if (this.aberto !== 'treino' || !this.w) return; n.vip = v.vip; const V = VE.VOCACOES[this.w.jog.voc], a = V.custoTiro ? 'magia' : 'arma';
     const eh = n.vip > this.app.relogio(), dia = eh ? VE.TREINO.vip : VE.TREINO.gratis, resta = dia - (v.treinou || 0);
     if (resta < 60) return so('Por hoje chega', `O seu caçador já treinou ${VE.horas(dia)} hoje. O treino volta à meia-noite, horário de Brasília.`, eh ? '' : 'Com VIP são 6 horas por dia.', eh ? null : but('Ver o VIP', () => this.vip(), 'verde', { id: 'ver-vip' }));
-    this.confirma('Começar o treino?', `O jogo salva e sai. O seu caçador fica treinando ${a} e defesa por até ${VE.horas(resta)}, mesmo com o jogo fechado. ${eh ? 'É o que resta das 6 horas de hoje.' : 'Sem VIP é 1 hora por dia; com VIP, 6 horas.'} Voltar antes dá a parte do tempo que passou. Não dá experiência, pratas nem itens.`, 'Treinar e sair', () => n.treinar());
+    this.confirma('Começar o treino?', `O jogo salva e sai. O seu caçador fica treinando ${a} e defesa por até ${VE.horas(resta)}, mesmo com o jogo fechado. ${eh ? 'É o que resta das 6 horas de hoje.' : 'Sem VIP é 1 hora por dia; com VIP, 6 horas.'} Voltar antes dá a parte do tempo que passou. Não dá experiência, pratas nem itens.`, 'Treinar e sair', () => this.barraPerigo() || n.treinar());
   }
   // ================================================================ VIP por Pix. Preço, cobrança e liberação são do servidor; aqui só se mostra e se pergunta
   tempoAuto(ms) {
@@ -4284,7 +4319,7 @@ class Interface {
         h('small',{},w.voc().nome+' • Nível '+j.nivel))),
         barra('Vida',j.vida,w.vidaMax(),'#ff716d'),barra('Mana',j.folego,w.folegoMax(),'#70bfff'),
         barra('Experiência',j.xp,VE.xpPara(j.nivel),'#ffd76a'),
-        acoes(but('Missões', () => this.quadro_()), !w.gm && but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }))];
+        acoes(but('Missões', () => this.quadro_()), !w.gm && but('Atalhos 1 a 8', () => this.atalho(0), '', { id: 'm-atalhos' }), VE.nuvem.dentro && but('Amigos e party', () => this.amigos(), '', { id: 'm-amigos' }), but('Casa VIP', () => this.casa(), '', { id: 'm-casa' }), but('Visual', () => this.visual(), '', { id: 'm-visual', title: 'Cabelo, pele, roupa e cores. Só na cidade' }), but('Sair', () => this.sairDoJogo(), 'sairJogo', { id: 'm-sair', title: 'Salva e volta para a tela de personagens' }))];
     } else if(aba==='Magias'){
       const linha=(cv,n,c,d)=>h('div',{cls:'poder'},cv,h('strong',{},n),h('b',{},c),h('p',{},d));
       corpo=[h('strong',{},'Habilidades • '+w.voc().nome),
@@ -4296,7 +4331,7 @@ class Interface {
       const re = () => this.menu('Conta'), b = (n, t) => but(`${t}: ${o[n] === false ? 'desligado' : 'ligado'}`, () => { o[n] = o[n] === false; VE.som.opcoes({ [n]: o[n] }); this.app.salvar(); re(); });
       corpo=[h('p',{},`O jogo não para. ${VE.nuvem.sess ? this.sitNuvem() : 'O jogo salva sozinho neste aparelho.'} Versão ${this.app.versao}`),acoes(
         this.podeInstalar() && but('Instalar no aparelho', () => this.instalar(() => this.menu()), 'verde', { id: 'm-instalar' }),
-        VE.nuvem.ativa && but('Trocar personagem ou conta', () => { this.acesso = null; this.personagens(); }, 'forte', { id: 'm-trocar' }), VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.app.sair(), '', { id: 'sair' }))];
+        VE.nuvem.ativa && but('Trocar personagem ou conta', () => { if (this.barraPerigo()) return; this.acesso = null; this.personagens(); }, 'forte', { id: 'm-trocar' }), VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.sairDoJogo(), '', { id: 'sair' }))];
     } else if(aba==='Auto Hunt' && w.gm) corpo='Caça automática indisponível para GM.';
     else {
       if(aba==='Ajuda') this.ajuda(); else this.painelAuto();
@@ -4424,7 +4459,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '44 (02/01)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '45 (02/01)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
