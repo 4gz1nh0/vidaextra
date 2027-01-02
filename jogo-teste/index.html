@@ -255,6 +255,33 @@ body:not(.toque) #camada .doca .painel{left:auto;right:8px;top:172px;width:360px
 #gm-barra>div{flex-wrap:wrap}
 #gm-barra button{font-size:14px;padding:6px 9px;min-height:36px;white-space:nowrap}
 @media(max-width:900px){#gm-barra button{font-size:13px;padding:5px 6px}}
+
+/* tela única de contas e personagens */
+#titulo.unica{overflow:auto}#titulo.unica .vila{position:fixed;left:auto;right:-6%;transform:none;opacity:.35}
+#titulo.unica .conteudo{position:relative;left:auto;top:auto;transform:none;width:min(780px,100%);min-height:100%;margin:0 auto;box-sizing:border-box;padding:calc(10px + var(--t)) calc(14px + var(--r)) calc(8px + var(--b)) calc(14px + var(--l));display:flex;flex-direction:column;justify-content:center;gap:8px}
+#titulo.unica .topo{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap}
+#titulo.unica h1{font-size:clamp(30px,9vh,54px);-webkit-text-stroke-width:8px;white-space:nowrap}
+#titulo.unica p{max-width:none;margin:0}#titulo.unica .topo .bots{max-width:none}#titulo.unica .pe{font-size:13px}
+.cartaz{background:rgba(17,27,58,.94);border:2px solid #0b1228;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+#escolha .corpo{gap:8px}#escolha .painel{width:min(740px,100%)}
+#contas>small{display:block;font:700 13px RC;color:#b9c8ee;margin-bottom:3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:stretch;background:#101a36;border:2px solid #33467c;border-radius:10px;overflow:hidden}
+.chip.on{border-color:var(--laranja)}.chip button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;min-height:38px;padding:0 10px}
+.chip b{font:700 16px RC;color:#fff}.chip b small{display:block;font:12px RC;color:#ffd76a}.chip.on b{color:#ffd76a}
+.chip .esq{font:13px RC;color:#b9c8ee;border-left:1px solid #33467c;text-decoration:underline}
+.chip button:focus-visible{outline:2px solid #ffd76a;outline-offset:-3px}.chip button:disabled{opacity:.55;cursor:default}
+.chips .mais{min-height:42px;padding:0 12px;font-size:15px;background:none;border:2px dashed #5b70ad;color:#dfe8ff}
+:is(#titulo,#escolha) .aventureiros{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:7px;overflow:visible}
+:is(#titulo,#escolha) .aventureiro{min-height:62px;padding:3px 10px}:is(#titulo,#escolha) .aventureiro canvas{pointer-events:none;flex:none}
+.aventureiro span{flex:1;min-width:0}.aventureiro em{font:700 14px RC;background:var(--laranja);color:#1c1430;border-radius:8px;padding:5px 9px;flex:none}
+.aventureiro i.novo{width:44px;height:44px;margin:0 6px;flex:none;display:grid;place-items:center;border:2px dashed #5b70ad;border-radius:50%;font:700 24px RC}.aventureiro.cria{background:#101a36}
+.guia{font-weight:700;color:#ffe9b0}:is(.cartaz,#escolha) #sit{margin:0!important;max-width:none!important;font-size:13.5px!important;color:#b9c8ee}
+#acesso{width:min(560px,100%);margin:0 auto}#acesso .form{grid-template-columns:1fr 1fr;max-width:none}#acesso .form>.erro,#acesso .form>.bots{grid-column:1/-1}#acesso .nota{font-size:12.5px;margin:4px auto}
+#acesso .form .erro{min-height:0;margin:0}
+.icone.rotulo svg{width:22px;height:22px;margin-bottom:11px}.icone .rot{position:absolute;left:0;right:0;bottom:2px;font:700 11px/1 RC;text-align:center;color:#ffe9b0}
+@media(max-width:560px){#acesso .form{grid-template-columns:1fr}}
+#acesso .form>.bots{max-width:none;display:flex;gap:8px;align-items:center}#acesso .form>.bots .forte{flex:1 1 220px}#acesso .form>.bots #acesso-volta{order:-2}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -1986,7 +2013,7 @@ const guardaMortes = r => { const k = Object.keys(r); if (k.length > 200) for (c
 let memoria = null;
 const loja = { ler() { try { return localStorage.getItem(CHAVE); } catch { return memoria; } }, apagar() { memoria = null; try { localStorage.removeItem(CHAVE); } catch { } }, gravar(s) { memoria = s; try { localStorage.setItem(CHAVE, s); return true; } catch { return false; } } };
 VE.save = {
-  VERSAO, get CHAVE() { return CHAVE; }, vaga(conta) { CHAVE = BASE + (conta ? ':' + conta : ''); memoria = null; }, apagar: loja.apagar, cru(d) { return loja.gravar(JSON.stringify(d)); },
+  VERSAO, get CHAVE() { return CHAVE; }, chaveDe: id => BASE + ':' + id, vaga(conta) { CHAVE = BASE + (conta ? ':' + conta : ''); memoria = null; }, apagar: loja.apagar, cru(d) { return loja.gravar(JSON.stringify(d)); },
   anotaMorte(pid, m) { const r = leMortes(); if (nova(r, pid, m)) guardaMortes(r); },
   // o save de quem joga sem conta neste aparelho
   visita() { try { return JSON.parse(localStorage.getItem(BASE)); } catch { return null; } }, apagarVisita() { try { localStorage.removeItem(BASE); } catch { } },
@@ -2259,7 +2286,7 @@ VE.party = {
 // Com servidor no ar, jogar exige conta (porta). Sem internet ninguém fica trancado: joga no aparelho, e a conta criada depois leva o caçador junto.
 // Existe um save por personagem, o que está no servidor. O que foi jogado sem internet sobe se for do mesmo caçador e mais novo; senão vale o do servidor.
 (() => {
-const VE = globalThis.VE, URL_ = (VE.SERVIDOR || '').replace(/\/+$/, ''), CH_SESSAO = 'vidaextra_sessao', CH_VISITA = 'vidaextra_visita', CH_FILA = 'vidaextra_fila_mortes', CH_AVISO = 'vidaextra_aviso_reserva';
+const VE = globalThis.VE, URL_ = (VE.SERVIDOR || '').replace(/\/+$/, ''), CH_SESSAO = 'vidaextra_sessao', CH_VISITA = 'vidaextra_visita', CH_FILA = 'vidaextra_fila_mortes', CH_AVISO = 'vidaextra_aviso_reserva', CH_CONTAS = 'vidaextra_contas';
 const ls = { ler(k) { try { return localStorage.getItem(k); } catch { return null; } }, por(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { } } };
 const codigo = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
 const temProgresso = s => !!(s && (s.jogador || (s.conta && (s.conta.pratas || s.conta.bau.length || s.conta.parede.length || (s.conta.casa && s.conta.casa.length)))));
@@ -2269,25 +2296,45 @@ VE.nuvem = {
   ativa: !!URL_, email: false, sess: null, estado: '', buscando: false, esperandoHora: !!URL_, ger: 0, ultima: 0, tentar: 0, temProgresso,
   get chave() { return this.sess?.p || this.sess?.conta; },
   get gm() { return this.chave==='gm'; },
+  // ------------------------------------------------------------ contas já usadas neste aparelho: a sessão, nunca a senha
+  contas() { try { const l = JSON.parse(ls.ler(CH_CONTAS)); return Array.isArray(l) ? l.filter(c => c && c.conta) : []; } catch { return []; } },
+  tiraConta(conta) { ls.por(CH_CONTAS, JSON.stringify(this.contas().filter(c => c.conta !== conta))); },
+  // apaga do aparelho as cópias que já estão na nuvem. O que ainda não subiu fica guardado. Devolve se sobrou algo
+  limpaCopias(c) { let sobrou = false; for (const id of new Set([c.p, c.conta, ...(c.lista || []).map(p => p.id)])) { const k = id && VE.save.chaveDe(id), t = k && ls.ler(k); if (!t) continue; try { const s = JSON.parse(t); if (s.nuvem && !s.nuvem.sujo) { ls.por(k, null); continue; } } catch { } sobrou = true; } return sobrou; },
+  // personagens da conta, para a tela de entrada. Fica uma cópia no aparelho para a troca aparecer na hora
+  async listar(ja) {
+    if (!this.dentro || this.listando || (!ja && Date.now() - (this.listaEm || 0) < 20000)) return; const conta = this.sess.conta; this.listando = true; this.listaEm = Date.now();
+    try { const { lista } = await this.pede('GET', '/api/personagens'); if (this.sess && this.sess.conta === conta) { this.sess.lista = lista; this.guardaSessao(); this.redesenha(); } } catch { } finally { this.listando = false; }
+  },
+  // fecha o mundo, salva e sobe o que faltar de quem está jogando. false = ficou só neste aparelho
+  async guardaAtual() {
+    const app = this.app; if (app.mundo) app.fecha(''); if (!this.sess || this.gm) return true;
+    for (let i = 0; i < 2; i++) { await this.quieto(); if (this.sinc) await this.sinc.p; if (this.gm || !this.marca().sujo) return true; if (!this.dentro || this.inativo || this.estado === 'versao') return false; await this.subir(); }
+    return !this.marca().sujo;
+  },
+  // passa a usar outra sessão (outra conta ou outro personagem) sem recarregar a página. Cada personagem tem a sua vaga no aparelho
+  async assume(sess) {
+    const app = this.app; await this.quieto(); if (this.sinc) await this.sinc.p; this.desliga(); this.sess = sess; this.inativo = false; this.vip = this.oculto = undefined; this.tentar = this.ultima = this.morteEm = this.listaEm = this.espera = 0; this.estado = ''; app.ui.acesso = app.ui.novo = null;
+    this.guardaSessao(); VE.save.vaga(this.chave); app.save = VE.save.carregar(); VE.som.opcoes({ som: app.save.opcoes.som !== false, musica: app.save.opcoes.musica !== false }); if (!this.dentro) return this.muda('vencida');
+    app.rede = this.novaRede(); this.conectar(); this.buscando = true; app.ui.titulo(); try { await this.sincroniza(); } finally { this.buscando = false; }
+  },
+  // outro personagem da mesma conta, ou um novo. true = pronto para jogar
   async trocar(d) {
-    if (this.trocando) return;
-    this.trocando=true;
+    if (this.trocando || !this.dentro) return false; if (this.sess.treino) throw Error('Volte do treino antes de trocar de personagem.'); this.trocando = true; this.redesenha();
     try {
-      await this.quieto();
-      if (this.sinc) await this.sinc.p;
-      if (!this.gm && !this.inativo && this.marca().sujo) {
-        await this.subir();
-        if (this.marca().sujo) throw Error('Salve na nuvem antes de trocar.');
-      }
-      const q=await this.pede('POST','/api/personagens',d);
-      this.desliga();
-      this.sess.p=q.id;
-      delete this.sess.nome;
-      delete this.sess.voc;
-      delete this.sess.treino;
-      this.guardaSessao();
-      location.reload();
-    } finally { this.trocando=false; }
+      const fora = this.inativo; if (!await this.guardaAtual() && !fora) throw Error('Sem conexão para salvar agora. Tente de novo antes de trocar.');
+      const q = await this.pede('POST', '/api/personagens', d), { nome, voc, treino, ...s } = this.sess; await this.assume({ ...s, p: q.id }); return this.gm || this.estado === 'ok';
+    } finally { this.trocando = false; this.redesenha(); this.listar(true); }
+  },
+  // outra conta já usada aqui. Devolve o aviso, se houver
+  async trocarConta(conta) {
+    if (this.trocando || this.buscando) return ''; this.trocando = true; this.app.ui.acesso = null; this.redesenha();
+    try { const salvo = await this.guardaAtual(), c = this.contas().find(c => c.conta === conta); if (!c) return ''; const { em, ...s } = c; await this.assume(s); return salvo ? '' : 'O último progresso da outra conta ficou guardado neste aparelho. Ele sobe quando você voltar a ela.'; }
+    finally { this.trocando = false; this.app.ui.titulo(); this.listar(true); }
+  },
+  async esquecer(conta) {
+    if (this.sess && this.sess.conta === conta) return this.sair(); const c = this.contas().find(c => c.conta === conta); if (!c) return true;
+    if (c.token) try { await this.pede('POST', '/api/sair', {}, { token: c.token }); } catch { } this.tiraConta(conta); return !this.limpaCopias(c);
   },
   get dentro() { return !!(this.sess && this.sess.token); }, servidor: '', // '' ainda não sei | 'sim' respondeu | 'nao' fora de alcance
   // o que a tela inicial exige: '' pode jogar | 'espera' procurando o servidor | 'conta' criar ou entrar
@@ -2295,25 +2342,25 @@ VE.nuvem = {
   alcance(v) { if (this.servidor !== v) { this.servidor = v; this.redesenha(); } },
   procura() { if (this.procurando) return this.procurou; this.procurando = true; return this.procurou = this.pede('GET', '/api/hora').then(d => { this.email = !!d.email; this.alcance('sim'); this.redesenha(); }).catch(() => { }).finally(() => { this.procurando = false; this.esperandoHora = false; }); },
   // chamado antes de ler o save: escolhe a vaga (visita ou conta)
-  preparar(app) { this.app = app; if (!URL_) return; try { this.sess = JSON.parse(ls.ler(CH_SESSAO)); } catch { } if (!this.sess || !this.sess.conta) this.sess = null; VE.save.vaga(this.sess ? this.chave : ''); if (this.dentro) this.buscando = true; else if (this.sess) this.estado = 'vencida'; },
+  preparar(app) { this.app = app; if (!URL_) return; try { this.sess = JSON.parse(ls.ler(CH_SESSAO)); } catch { } if (!this.sess || !this.sess.conta) this.sess = null; else this.guardaSessao(); VE.save.vaga(this.sess ? this.chave : ''); if (this.dentro) this.buscando = true; else if (this.sess) this.estado = 'vencida'; },
   async iniciar() {
     if (!URL_) return; setInterval(() => this.tique(), 2000); addEventListener('online', () => { this.procura(); this.tentar = Date.now(); this.morteEm = 0; this.tique(); }); addEventListener('pagehide', () => this.despedir()); addEventListener('visibilitychange', () => { if (document.hidden) this.despedir(); else if (this.dentro && !this.ws) this.conectar(); });
     const fim = () => { if (this.buscando) { this.buscando = false; this.redesenha(); } }; setTimeout(fim, 7000); setTimeout(() => { this.esperandoHora = false; if (!this.servidor) this.alcance('nao'); }, 5000); setInterval(() => { if (this.servidor === 'nao' && !document.hidden) this.procura(); }, 20000);
-    this.leLink(); this.procura(); if (this.dentro) { this.app.rede = this.novaRede(); this.conectar(); await this.sincroniza(); await this.cobra(); } fim();
+    this.leLink(); this.procura(); if (this.dentro) { this.app.rede = this.novaRede(); this.conectar(); await this.sincroniza(); fim(); this.listar(); await this.cobra(); } fim();
   },
   // com o envio ligado, quem ainda não confirmou o email recebe o pedido ao abrir o jogo. Sem envio, sem conexão ou sem resposta: não pede nada e ninguém fica preso
   async cobra() {
     if (!this.dentro) return; const dono = this.sess.conta, ui = this.app.ui; await this.procurou; if (!this.dentro || (!this.email && ls.ler(CH_AVISO))) return; let c; try { c = await this.pede('GET', '/api/conta'); } catch { return; }
     if (!this.dentro || this.sess.conta !== dono || this.app.mundo || ui.aberto !== 'titulo') return; if (this.email) { if (!c.email) await ui.emailConta('', { abrindo: true, c }); } else if (c.reserva === false) { ls.por(CH_AVISO, '1'); ui.nota('Crie o seu código de recuperação em Minha conta. Com ele dá para trocar a senha se você esquecer.'); }
   },
-  redesenha() { const ui = this.app.ui; if (ui.aberto === 'titulo') ui.titulo(); else if (ui.aberto === 'conta') ui.conta(); },
+  redesenha() { const ui = this.app.ui; if (ui.escrevendo()) return; if (ui.aberto === 'titulo') ui.titulo(); else if (ui.aberto === 'personagens') ui.personagens(); else if (ui.aberto === 'conta') ui.conta(); },
   muda(e) { if (this.estado !== e) { this.estado = e; this.redesenha(); } },
   async pede(m, rota, corpo, op = {}) {
-    let r, d = {}; const t0 = Date.now(), c = new AbortController(), tm = setTimeout(() => c.abort(), 15000);
-    try { r = await fetch(URL_ + rota + (this.dentro && /^\/api\/(save|morte|treino|auto)/.test(rota) ? '?p='+encodeURIComponent(this.chave) : ''), { method: m, signal: op.keepalive ? undefined : c.signal, keepalive: !!op.keepalive, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(this.dentro ? { authorization: 'Bearer ' + this.sess.token } : {}) }, body: corpo && (op.pronto || JSON.stringify(corpo)) }); d = await r.json(); } catch { if (!r || r.ok) { if (!op.keepalive) this.alcance('nao'); throw new Falha(0, {}); } } finally { clearTimeout(tm); } if (!op.keepalive) this.alcance(r.status !== 500 && typeof d.agora === 'number' ? 'sim' : 'nao');
-    const t1 = Date.now(); if (typeof d.agora === 'number' && t1 - t0 < 3000) this.app.difRelogio = Math.round(d.agora - (t0 + t1) / 2); if (!r.ok) { if (d.erro==='troca' && rota!=='/api/personagens') { this.inativo=true; if(this.app.mundo) this.app.sair(); } if (d.erro === 'entrar') this.venceu(); throw new Falha(r.status, d); } return d;
+    let r, d = {}; const tok = op.token || (this.dentro ? this.sess.token : ''), t0 = Date.now(), c = new AbortController(), tm = setTimeout(() => c.abort(), 15000);
+    try { r = await fetch(URL_ + rota + (this.dentro && /^\/api\/(save|morte|treino|auto)/.test(rota) ? '?p='+encodeURIComponent(this.chave) : ''), { method: m, signal: op.keepalive ? undefined : c.signal, keepalive: !!op.keepalive, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(tok ? { authorization: 'Bearer ' + tok } : {}) }, body: corpo && (op.pronto || JSON.stringify(corpo)) }); d = await r.json(); } catch { if (!r || r.ok) { if (!op.keepalive) this.alcance('nao'); throw new Falha(0, {}); } } finally { clearTimeout(tm); } if (!op.keepalive) this.alcance(r.status !== 500 && typeof d.agora === 'number' ? 'sim' : 'nao');
+    const t1 = Date.now(); if (typeof d.agora === 'number' && t1 - t0 < 3000) this.app.difRelogio = Math.round(d.agora - (t0 + t1) / 2); const meu = !!this.sess && tok === this.sess.token; if (!r.ok) { if (meu && d.erro==='troca' && rota!=='/api/personagens') { this.inativo=true; if(this.app.mundo) this.app.sair(); } if (meu && d.erro === 'entrar') this.venceu(); throw new Falha(r.status, d); } return d;
   },
-  guardaSessao() { ls.por(CH_SESSAO, this.sess ? JSON.stringify(this.sess) : null); },
+  guardaSessao() { const s = this.sess; ls.por(CH_SESSAO, s ? JSON.stringify(s) : null); if (!s) return; const l = this.contas(), i = l.findIndex(c => c.conta === s.conta), c = { ...s, lista: s.lista || (l[i] && l[i].lista), em: Date.now() }; if (i < 0) l.push(c); else l[i] = c; ls.por(CH_CONTAS, JSON.stringify(l.slice(-8))); },
   venceu() { if (!this.sess) return; this.sess.token = null; this.guardaSessao(); this.desliga(); this.muda('vencida'); if (this.app.mundo) this.app.ui.recado('Sua conta saiu. Entre de novo para salvar na nuvem.'); },
 
   // ------------------------------------------------------------ mortes: aviso curto, separado do save, guardado até o servidor confirmar
@@ -2379,7 +2426,7 @@ VE.nuvem = {
     if (!n.sujo) return this.adotar(r); this.decide(r); if (this.marca().sujo && this.marca().rev === r.rev) { this.tentar = 0; await this.subir(); }
   },
   adotar(r, nota) {
-    if (r.dados.versao > VE.save.VERSAO) { this.muda('versao'); return false; } const app = this.app; app.mundo = null; app.ui.hud.hidden = true; VE.som.lugar(''); VE.save.cru({ ...r.dados, nuvem: { rev: r.rev, sujo: false, envio: r.envio } }); app.save = VE.save.carregar(); if (app.save.corrigido) { app.save.nuvem.sujo = true; this.ger++; this.tentar = Date.now() + 1000; } this.limpaVisita(); this.estado = 'ok'; if (!['confirmar', 'novasenha', 'email', 'reserva'].includes(app.ui.aberto)) app.ui.titulo(); if (nota) app.ui.nota(nota); return true;
+    if (r.dados.versao > VE.save.VERSAO) { this.muda('versao'); return false; } const app = this.app; app.mundo = null; app.ui.hud.hidden = true; VE.som.lugar(''); VE.save.cru({ ...r.dados, nuvem: { rev: r.rev, sujo: false, envio: r.envio } }); app.save = VE.save.carregar(); if (app.save.corrigido) { app.save.nuvem.sujo = true; this.ger++; this.tentar = Date.now() + 1000; } this.limpaVisita(); this.estado = 'ok'; if (!['confirmar', 'novasenha', 'email', 'reserva', 'senha', 'recuperar'].includes(app.ui.aberto)) app.ui.titulo(); if (nota) app.ui.nota(nota); return true;
   },
   // o caçador que subiu para a conta não pode continuar também "sem conta" neste aparelho
   limpaVisita() { const v = VE.save.visita(), a = v && v.jogador, b = this.app.save.jogador; if (v && (ls.ler(CH_VISITA) === String(v.quando) || (a && b && VE.pidDe(a) === VE.pidDe(b)))) { VE.save.apagarVisita(); ls.por(CH_VISITA, null); } },
@@ -2401,19 +2448,22 @@ VE.nuvem = {
 
   // ------------------------------------------------------------ conta
   async entrar(novo, usuario, senha, email) {
-    const r = await this.pede('POST', novo ? '/api/cadastro' : '/api/entrar', { usuario, senha, ...(email ? { email } : {}) }), v = this.sess ? null : this.app.save; this.inativo=false; this.sess = { token: r.token, usuario: r.usuario, conta: r.conta, p:r.p }; this.guardaSessao(); VE.save.vaga(this.chave); this.estado = ''; this.app.save = VE.save.carregar();
+    if (this.trocando) return; const r = await this.pede('POST', novo ? '/api/cadastro' : '/api/entrar', { usuario, senha, ...(email ? { email } : {}) }); if (this.trocando) return; this.trocando = true; let v, salvo = true;
+    // a senha já foi aceita: só agora salva e solta quem estava em uso
+    try { if (this.sess) salvo = await this.guardaAtual() || this.sess.conta === r.conta; else if (this.app.mundo) this.app.fecha(''); v = this.sess ? null : this.app.save; await this.quieto(); if (this.sinc) await this.sinc.p; this.desliga(); this.sess = { token: r.token, usuario: r.usuario, conta: r.conta, p: r.p }; } finally { this.trocando = false; }
+    this.inativo = false; this.vip = this.oculto = undefined; this.tentar = this.ultima = this.morteEm = this.listaEm = this.espera = 0; this.app.ui.acesso = this.app.ui.novo = null; this.guardaSessao(); VE.save.vaga(this.chave); this.estado = ''; this.app.save = VE.save.carregar();
     // conta sem nada ainda: o caçador deste aparelho sobe. Conta que já tem caçador: vale o dela
     const leva = async rev => { this.app.save = { ...v, nuvem: { rev, sujo: true, envio: '' } }; this.ger++; ls.por(CH_VISITA, String(v.quando)); this.grava(); await this.subir(); }, temV = temProgresso(v);
-    this.app.rede = this.novaRede(); this.conectar(); if (novo && temV) { await leva(0); await this.sincroniza(); this.desliga(); this.voltaChat(); } else await this.sincroniza();
-    if (!this.gm && this.chave===r.conta && !novo && temV && this.estado === 'ok') { if (!temProgresso(this.app.save)) await leva(this.marca().rev); else { this.limpaVisita(); if (VE.save.visita()) { this.app.ui.titulo(); return this.app.ui.nota('Vale o caçador da conta. O que estava neste aparelho sem conta continua guardado: saia e crie outra conta para usá-lo.'); } } }
-    this.app.ui.titulo(); if (r.reserva) this.app.ui.mostraReserva(r.reserva, () => { this.app.ui.titulo(); this.cobra(); }); else await this.cobra();
+    this.buscando = true; this.app.rede = this.novaRede(); this.conectar(); if (novo && temV) { await leva(0); await this.sincroniza(); this.desliga(); this.voltaChat(); } else await this.sincroniza();
+    this.buscando = false; if (!this.gm && this.chave===r.conta && !novo && temV && this.estado === 'ok') { if (!temProgresso(this.app.save)) await leva(this.marca().rev); else { this.limpaVisita(); if (VE.save.visita()) { this.app.ui.titulo(); return this.app.ui.nota('Vale o caçador da conta. O que estava neste aparelho sem conta continua guardado: saia e crie outra conta para usá-lo.'); } } }
+    this.app.ui.titulo(); this.listar(true); if (!salvo) this.app.ui.nota('O último progresso da outra conta ficou guardado neste aparelho. Ele sobe quando você voltar a ela.'); if (r.reserva) this.app.ui.mostraReserva(r.reserva, () => { this.app.ui.titulo(); this.cobra(); }); else await this.cobra();
   },
-  async sair() { await this.quieto(); if (this.dentro) { if (this.marca().sujo) await this.subir(); try { await this.pede('POST', '/api/sair', {}); } catch { } } const limpo = !this.marca().sujo; if (limpo) VE.save.apagar(); this.esquece(); return limpo; },
-  esquece() { this.desliga(); this.sess = null; this.vip = undefined; this.guardaSessao(); this.estado = ''; VE.save.vaga(''); this.app.save = VE.save.carregar(); this.app.ui.titulo(); },
+  async sair() { await this.quieto(); if (this.dentro) { if (this.marca().sujo) await this.subir(); try { await this.pede('POST', '/api/sair', {}); } catch { } } const s = this.sess, limpo = !this.marca().sujo; if (limpo) VE.save.apagar(); this.esquece(); if (s) { this.tiraConta(s.conta); this.limpaCopias(s); } return limpo; },
+  esquece() { this.desliga(); this.sess = null; this.app.ui.acesso = null; this.inativo = false; this.vip = undefined; this.guardaSessao(); this.estado = ''; VE.save.vaga(''); this.app.save = VE.save.carregar(); this.app.ui.titulo(); },
   // ------------------------------------------------------------ email: links chegam como #confirmar=… ou #senha=…
   leLink() { const m = /^#(confirmar|senha)=([0-9a-f]{64})$/.exec(location.hash); if (!m) return; try { history.replaceState(null, '', location.pathname + location.search); } catch { } this.app.ui.linkEmail(m[1], m[2]); },
   trocarSenha(senha, nova) { return this.pede('POST', '/api/senha', { senha, nova }); },
-  async excluir(senha) { await this.pede('POST', '/api/excluir', { senha }); const s = this.pacote(); VE.save.apagar(); this.esquece(); if (!temProgresso(this.app.save) && temProgresso(s)) { VE.save.cru(s); this.app.save = VE.save.carregar(); ls.por(CH_VISITA, null); this.app.ui.titulo(); } },
+  async excluir(senha) { await this.pede('POST', '/api/excluir', { senha }); const s = this.pacote(), c = this.sess.conta; VE.save.apagar(); this.esquece(); this.tiraConta(c); if (!temProgresso(this.app.save) && temProgresso(s)) { VE.save.cru(s); this.app.save = VE.save.carregar(); ls.por(CH_VISITA, null); this.app.ui.titulo(); } },
 
   // ------------------------------------------------------------ chat
   novaRede() { const eu = this; return { falas: [], gente: [], mudos: new Set(), ligado: false, aviso: '', enviar(txt) { if (eu.ws && this.ligado) eu.ws.send(JSON.stringify({ t: 'fala', txt })); else { eu.app.ui.recado('Chat sem conexão. Tentando ligar de novo.'); eu.espera = 0; eu.conectar(); } } }; },
@@ -3290,7 +3340,7 @@ const ICHAB = { // ícones das habilidades
   assobio: c => { c.rotate(-.6); A.membro(c, [[-15, 0], [8, 0]], 3, '#e8d6a8'); A.poli(c, [[6, -7], [18, 0], [6, 7]], '#a6e88f', 2.2); c.strokeStyle = '#d6ffc8'; c.lineWidth = 2; c.beginPath(); c.arc(-6, 0, 10, -1.2, 1.2); c.stroke(); }, recuo: c => { A.poli(c, [[4, -13], [-16, 0], [4, 13]], '#a6e88f', 2.4); c.strokeStyle = '#a6e88f'; c.lineWidth = 3; c.beginPath(); c.moveTo(8, -6); c.lineTo(18, -6); c.moveTo(8, 6); c.lineTo(18, 6); c.stroke(); }, chuva: c => { for (const [x, y] of [[-10, -4], [0, 4], [10, -4]]) { c.save(); c.translate(x, y); c.rotate(Math.PI / 2); A.membro(c, [[-12, 0], [3, 0]], 2, '#e8d6a8'); A.poli(c, [[2, -4], [10, 0], [2, 4]], '#c3cedb', 1.6); c.restore(); } },
   fagulha: c => { c.translate(0, 15); A.chama(c, 0, 0, 1.7, 1); }, clarao: c => { c.fillStyle = '#ffd76a'; c.strokeStyle = A.LINHA; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = i % 2 ? 9 : 18; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke(); }, mansa: c => { A.coracao(c, 0, 0, 1.9, '#ff7a5c'); c.translate(0, 9); A.chama(c, 0, 0, .8, 1); },
 };
-const SVG = { menu: '<svg viewBox="0 0 24 24" fill="none" stroke="#f4ead2" stroke-width="3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', bolsa: null };
+const SVG = { menu: '<svg viewBox="0 0 24 24" fill="none" stroke="#f4ead2" stroke-width="3" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', bolsa: null, contas: '<svg viewBox="0 0 24 24" fill="none" stroke="#f4ead2" stroke-width="2.4" stroke-linecap="round"><circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c0-4 3-6.3 6.5-6.3s6.5 2.3 6.5 6.3M16 4.8a3.4 3.4 0 0 1 0 6.4M18.3 14.2c2 .9 3.2 2.9 3.2 5.8"/></svg>' };
 
 class Interface {
   constructor(app) { this.app = app; this.gradeBolsa = true; /* dono: um quadrado por item; a lista é opcional */ this.cam = $('#camada'); this.hud = $('#hud'); this.aberto = null; this.ultimaFala = {}; this.cam.addEventListener('pointerdown', () => { this.dedo = 1; }, true); for (const q of ['pointerup', 'pointercancel']) addEventListener(q, () => setTimeout(() => { this.dedo = 0; }, 60), true); }
@@ -3299,7 +3349,7 @@ class Interface {
   get w() { return this.app.mundo; }
   cmd(c) { this.app.comando(c); }
   limpar(manter=false) { if(!manter) this.bolsaFixa=false; this.soltaArraste(); this.app.tela.desvio = 0; this.cam.replaceChildren(); this.aberto = null; this.refaz = null; if(this.bolsaFixa && this.app.jogando()) this.bolsa(); }
-  abrir(nome, el, refaz) { this.soltaArraste(); this.app.tela.desvio = 0; this.app.sel = null; this.cam.replaceChildren(el); this.aberto = nome; this.refaz = refaz || null; const d = this.w && !this.trava; if (d && el.classList.contains('fundo')) { if (['loja', 'forja', 'bau', 'saque'].includes(nome)) el.classList.add('meio'); else if(nome!=='menu') this.encosta(); } const f = this.cam.querySelector('[data-foco]'); if (f && !document.body.classList.contains('toque') && (!d || nome === 'conversa')) f.focus(); } // no mundo o foco fica no jogo: Espaço não pode comprar nada
+  abrir(nome, el, refaz) { this.soltaArraste(); this.app.tela.desvio = 0; this.app.sel = null; this.cam.replaceChildren(el); this.aberto = nome; this.refaz = refaz || null; const d = this.w && !this.trava; if (d && el.classList.contains('fundo')) { if (['loja', 'forja', 'bau', 'saque'].includes(nome)) el.classList.add('meio'); else if(!['menu','personagens'].includes(nome)) this.encosta(); } const f = this.cam.querySelector('[data-foco]'); if (f && !document.body.classList.contains('toque') && (!d || nome === 'conversa')) f.focus(); } // no mundo o foco fica no jogo: Espaço não pode comprar nada
   // apanhando com um painel aberto: aviso grande, com botão para fechar
   alerta() {
     if (this.aberto==='bolsa' || !this.w || this.trava || !(this.aberto || (this.k && this.k.mapa) || (this.k && !this.k.ficha.hidden))) return; let q = document.getElementById('alerta'); if (!q) { q = h('div', { id: 'alerta', role: 'alert' }, h('span', {}), but('Fechar', () => { this.fechar(); if (this.k.mapa) this.mapaGrande(false); this.ficha(false); q.remove(); }, 'perigo')); document.body.append(q); }
@@ -3327,10 +3377,57 @@ class Interface {
   formulario(campos, texto, vai, mais = []) { const er = h('p', { cls: 'erro', role: 'alert' }), b = h('button', { type: 'submit', cls: 'forte', id: 'enviar' }, texto), f = h('form', { cls: 'form' }, campos, er, h('div', { cls: 'bots c' }, mais, b)); f.addEventListener('submit', async e => { e.preventDefault(); if (b.disabled) return; er.textContent = ''; b.disabled = true; try { const m = await vai(); if (m) er.textContent = m; } catch (x) { er.textContent = x.message; } b.disabled = false; }); return f; }
   volta() { if (this.w) this.menu(); else this.titulo(); }
   fecharCom(fn) { const f = this.cam.querySelector('.fechar'); if (f) f.replaceWith(but('✕', fn, 'fechar', { 'aria-label': 'Fechar' })); }
-  conta(modo) {
-    const n = VE.nuvem, v = () => this.volta(); if (n.dentro) return this.contaDentro(); const venc = n.sess; modo = modo || (venc ? 'entrar' : 'criar'); const novo = modo === 'criar', u = this.campo('usuario', 'Usuário', 'text', 'username', 14), s = this.campo('senha', 'Senha', 'password', novo ? 'new-password' : 'current-password', 128), s2 = novo && this.campo('senha2', 'Repita a senha', 'password', 'new-password', 128), em = novo && n.email && this.campo('email', 'Email (para recuperar a conta)', 'email', 'email', 254); if (venc) u.value = venc.usuario;
-    if (this.w) return this.confirma('Voltar à tela inicial?', 'Para entrar na conta, o jogo salva e volta à tela inicial.', 'Salvar e ir', () => { this.app.sair(); this.conta(modo); }, () => this.menu());
-    this.abrir('entrar', this.painel(h('span',{id:novo?'aba-criar':'aba-entrar'},novo?'Criar conta':'Entrar'), 'Para jogar, salvar na nuvem e encontrar outros jogadores', [novo && !venc && n.temProgresso(this.app.save) && this.app.save.jogador ? h('p', { id: 'vai-junto', cls: 'nota' }, `${this.app.save.jogador.nome}, nível ${this.app.save.jogador.nivel}, vai junto para a conta nova.`) : null, h('div', { cls: 'abas acesso' }, !novo && but('Criar conta', () => this.conta('criar'), novo ? 'on' : '', { id: 'aba-criar' }), novo && but('Entrar', () => this.conta('entrar'), novo ? '' : 'on', { id: 'aba-entrar' })), this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, !novo ? [but('Esqueci a senha', () => this.recupera(), 'elo', { id: 'esqueci' })] : []), novo ? h('p', { cls: 'nota' }, 'O usuário aparece no chat: não use o seu nome completo. Não use a senha de outro lugar. ' + (n.email ? 'Vamos mandar um link para confirmar o email. Ele não aparece para ninguém. ' : '') + 'Ao criar a conta, você concorda com os ', this.elo('termos de uso', 'termos'), ' e com a ', this.elo('política de privacidade', 'privacidade'), '.') : null, this.suporte()])); this.fecharCom(v);
+  conta(modo) { if (VE.nuvem.dentro) return this.contaDentro(); this.abreAcesso(modo || (VE.nuvem.sess || VE.nuvem.contas().length ? 'entrar' : 'criar'), VE.nuvem.sess ? VE.nuvem.sess.usuario : ''); }
+  // ------------------------------------------------------------ tela única: contas deste aparelho, entrar ou criar conta e personagens. É a tela inicial e também abre por cima do jogo
+  escrevendo() { const a = document.activeElement; return !!(this.acesso && a && a.tagName === 'INPUT' && this.acesso.no.contains(a)); }
+  abreAcesso(modo, usuario = '') { this.acesso = modo ? this.formAcesso(modo, usuario) : null; this.personagens(); if (modo && !document.body.classList.contains('toque')) { const i = [...this.acesso.no.querySelectorAll('input')].find(i => !i.value); if (i) i.focus(); } }
+  formAcesso(modo, usuario = '') {
+    const n = VE.nuvem, novo = modo === 'criar', u = this.campo('usuario', 'Usuário', 'text', 'username', 14), s = this.campo('senha', 'Senha', 'password', novo ? 'new-password' : 'current-password', 128), s2 = novo && this.campo('senha2', 'Repita a senha', 'password', 'new-password', 128), em = novo && n.email && this.campo('email', 'Email (para recuperar a conta)', 'email', 'email', 254); if (!novo) u.value = usuario;
+    const v = !n.sess && n.temProgresso(this.app.save) && this.app.save.jogador;
+    const f = this.formulario([u, s, s2 || null, em || null], novo ? 'Criar conta' : 'Entrar', async () => { if (novo && s.value !== s2.value) return 'As duas senhas estão diferentes.'; if (em && !em.value.trim()) return 'Informe o seu email. Ele serve para recuperar a conta.'; await n.entrar(novo, u.value, s.value, em && em.value.trim()); }, [n.dentro && but('Cancelar', () => this.abreAcesso(''), '', { id: 'acesso-volta' }), !novo && but('Esqueci a senha', () => this.recupera(), 'elo', { id: 'esqueci' })]);
+    return { modo, email: n.email, no: h('div', { id: 'acesso' }, h('div', { cls: 'abas' }, but('Entrar', () => this.abreAcesso('entrar'), novo ? '' : 'on', { id: 'aba-entrar' }), but('Criar conta', () => this.abreAcesso('criar'), novo ? 'on' : '', { id: 'aba-criar' })),
+      novo && v ? h('p', { id: 'vai-junto', cls: 'nota' }, `${v.nome}, nível ${v.nivel}, vai junto para a conta nova.`) : !novo && n.sess && !n.dentro ? h('p', { cls: 'nota' }, 'Digite a senha para continuar. O progresso daqui está guardado.') : null, f,
+      novo ? h('p', { cls: 'nota' }, 'O usuário aparece no chat: não use o seu nome completo. Não use a senha de outro lugar. ' + (n.email ? 'Vamos mandar um link para confirmar o email. Ele não aparece para ninguém. ' : '') + 'Ao criar a conta, você concorda com os ', this.elo('termos de uso', 'termos'), ' e com a ', this.elo('política de privacidade', 'privacidade'), '.') : null) };
+  }
+  faixaContas() {
+    const n = VE.nuvem, l = n.contas(), ocupado = n.trocando || n.buscando; if (!l.length) return null;
+    return h('div', { id: 'contas' }, h('small', {}, l.length > 1 ? 'Conta (toque para trocar)' : 'Conta'), h('div', { cls: 'chips' }, l.map(c => { const on = !!n.sess && n.sess.conta === c.conta; return h('span', { cls: 'chip' + (on && !(this.acesso && n.dentro) ? ' on' : ''), 'data-conta': c.usuario },
+      but(h('b', {}, c.usuario, !c.token && h('small', {}, 'pede a senha')), async () => {
+        if (on) return this.abreAcesso(n.dentro ? '' : 'entrar', c.usuario); if (!c.token) return this.abreAcesso('entrar', c.usuario);
+        try { const m = await n.trocarConta(c.conta); if (m) this.nota(m); } catch (e) { this.nota(e.message); }
+      }, 'usar', { disabled: ocupado, 'aria-pressed': String(on) }),
+      but('esquecer', () => this.confirma(`Esquecer ${c.usuario}?`, 'A conta sai deste aparelho, mas não é apagada. Para voltar, entre com a senha.', 'Esquecer', async () => { if (on && this.w) this.app.sair(); const ok = await n.esquecer(c.conta); this.personagens(); if (!ok) this.nota('A última parte do progresso ficou guardada neste aparelho. Ela sobe quando você entrar de novo nessa conta.'); }, () => this.personagens()), 'esq', { disabled: ocupado, 'aria-label': 'Esquecer ' + c.usuario + ' neste aparelho' })); }),
+      n.dentro && but('+ Outra conta', () => this.abreAcesso('entrar'), 'mais', { id: 'outra-conta', disabled: ocupado })));
+  }
+  // um toque no cartão entra no jogo com aquele personagem
+  cartoes(tela_) {
+    const n = VE.nuvem, ocupado = n.trocando || n.buscando, tr = n.sess.treino, des = [], lista = n.sess.lista || [{ id: n.chave, nome: n.sess.nome }];
+    const nos = lista.map(p => {
+      const rei = p.id === 'gm', eu = p.id === n.chave; let j = null; if (!rei) { if (eu) j = this.w ? this.w.jog : this.app.save.jogador; else if (!p.nivel) try { j = JSON.parse(localStorage.getItem(VE.save.chaveDe(p.id))).jogador; } catch { } if (!j || (p.nome && j.nome !== p.nome)) j = p.nivel ? { nivel: p.nivel, visual: p.visual || undefined, equip: p.equip || undefined } : null; }
+      const voc = rei ? 'luz' : p.voc || j?.voc, b = voc && this.boneco({ ...j, nome: p.nome, voc, rei }, tela_); if (b) { b.cv.title = ''; des.push(b); }
+      const treina = eu && tr, mt = treina ? Math.max(0, Math.floor((this.app.relogio() - tr.inicio) / 6e4)) : 0, lim = treina && VE.horas(tr.limite ?? VE.TREINO.antigo);
+      const sub = treina ? (mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `Treino completo: ${lim}` : `Treinando há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min, até ${lim}`) : rei ? 'Game Master' : voc ? VE.VOCACOES[voc].nome + (j?.nivel ? ' • Nível ' + j.nivel : '') : 'Escolha nome e vocação';
+      const acao = ocupado && eu ? (n.trocando ? 'Trocando…' : 'Buscando…') : treina ? 'Voltar do treino' : this.w && eu ? 'Jogando agora' : 'Jogar';
+      return but([b ? b.cv : h('i', { cls: 'novo' }, '+'), h('span', {}, p.nome || j?.nome || 'Novo personagem', h('small', {}, sub)), h('em', {}, acao)], () => this.jogarCom(p), 'aventureiro' + (rei ? ' gm' : ''), { id: eu ? (treina ? 'voltar-treino' : j || rei ? 'continuar' : 'jogar') : null, 'data-foco': eu, 'data-nome': p.nome, 'aria-pressed': String(eu), disabled: ocupado });
+    });
+    const podeMais = lista.filter(p => p.id !== 'gm').length < 4 && lista[0].nome && !tr;
+    return { des, no: h('div', { cls: 'aventureiros' }, nos, podeMais && but([h('i', { cls: 'novo' }, '+'), h('span', {}, 'Criar personagem', h('small', {}, 'Até 4 por conta'))], () => { if (this.w) this.app.fecha(''); this.criar(true); }, 'aventureiro cria', { id: 'criar-personagem', disabled: ocupado })) };
+  }
+  async jogarCom(p) {
+    const n = VE.nuvem, app = this.app, eu = p.id === n.chave; if (n.trocando || n.buscando) return; if (this.w && eu && !n.inativo) return this.fechar(); if (eu && n.sess.treino) return n.voltarTreino(); app.telaCheia();
+    if (!eu || n.inativo) { try { if (!await n.trocar({ id: p.id })) { if (n.dentro) this.nota('Não deu para buscar este personagem agora. Tente de novo.'); return; } } catch (e) { return this.nota(e.message); } }
+    if (app.mundo) return; if (n.gm) return this.moderar(); if (app.save.jogador) app.continuar(); else this.criar();
+  }
+  // tudo o que vai dentro da tela única
+  blocoContas(tela_) {
+    const n = VE.nuvem; if (!n.dentro && !this.acesso) this.acesso = this.formAcesso(n.sess || n.contas().length ? 'entrar' : 'criar', n.sess ? n.sess.usuario : '');
+    if (this.acesso && this.acesso.modo === 'criar' && this.acesso.email !== n.email) { const v = [...this.acesso.no.querySelectorAll('input')]; this.acesso = this.formAcesso('criar'); for (const i of v) { const q = this.acesso.no.querySelector('#' + i.id); if (q) q.value = i.value; } }
+    if (this.acesso) return { des: [], nos: [this.faixaContas(), this.acesso.no] }; n.listar(); const c = this.cartoes(tela_);
+    return { des: c.des, nos: [this.faixaContas(), h('p', { cls: 'guia' }, 'Toque em um personagem para jogar'), c.no, h('p', { id: 'sit', cls: n.estado }, n.trocando ? 'Salvando e trocando…' : this.sitNuvem())] };
+  }
+  personagens() {
+    if (!this.w) return this.titulo(); const r = this.blocoContas('personagens');
+    this.abrir('personagens', this.painel('Personagens e contas', 'O jogo salva sozinho ao trocar', r.nos, { id: 'escolha' })); r.des.forEach(b => b.pinta());
   }
   contaDentro() {
     const n = VE.nuvem, v = () => this.volta(), er = h('p', { cls: 'erro' }); const faz = async (b, fn) => { b.disabled = true; er.textContent = ''; try { await fn(); } catch (e) { er.textContent = e.message; } b.disabled = false; };
@@ -3377,44 +3474,6 @@ class Interface {
   }
 
   // ================================================================ tela inicial
-  async personagens() {
-    const n=VE.nuvem;
-    try {
-      const {lista}=await n.pede('GET','/api/personagens');
-      if (this.app.mundo) return;
-      const trocar=d=>n.trocar(d).catch(e=>this.recado(e.message));
-      let ativo=lista.find(p=>p.id===n.chave)||lista[0];
-      const desenhos=[];
-      const linhas=lista.map(p=>{
-        const rei=p.id==='gm';
-        let j;
-        try {
-          j=p.id===n.chave ? this.app.save.jogador : JSON.parse(localStorage.getItem('vidaextra_jogo:'+p.id))?.jogador;
-        } catch {}
-        if(j?.nome!==p.nome || rei) j=null;
-        // sem a cópia deste aparelho (ou para os outros), vale o que está na nuvem
-        if(!rei && p.id!==n.chave && p.nivel) j={nivel:p.nivel,visual:p.visual||undefined,equip:p.equip||undefined};
-        const voc=rei?'luz':p.voc||j?.voc;
-        const boneco=voc && this.boneco({...j,nome:p.nome,voc,rei},'personagens');
-        if(boneco) desenhos.push(boneco);
-        return but([boneco?.cv,h('span',{},p.nome||'Primeiro personagem',
-          h('small',{},rei?'Game Master':voc?VE.VOCACOES[voc].nome+(j?.nivel?' • Nível '+j.nivel:''):'Escolha sua vocação'))],
-          ()=>{ativo=p;marca();},rei?'aventureiro gm':'aventureiro');
-      });
-      const marca=()=>linhas.forEach((b,i)=>b.setAttribute('aria-pressed',lista[i]===ativo));
-      marca();
-      const jogar=()=>{
-        if(ativo.id!==n.chave || n.inativo) return trocar({id:ativo.id});
-        if(n.gm) return this.moderar();
-        this.app.save.jogador ? this.app.continuar() : this.criar();
-      };
-      this.abrir('personagens',this.painel('Personagens','VIP, casa e limites diários são da conta.',[
-        h('div',{cls:'aventureiros'},linhas),but('Jogar',jogar,'forte'),
-        lista.filter(p=>p.id!=='gm').length<4 && lista[0].nome && but('Criar personagem',()=>this.criar(true),'elo')
-      ],{id:'escolha',extra:but('Início',()=>this.titulo(),'elo'),semFechar:1}));
-      desenhos.forEach(b=>b.pinta());
-    } catch(e) { this.recado(e.message); }
-  }
   moderar() {
     if (!VE.nuvem.gm) return;
     VE.nuvem.voltaChat();
@@ -3428,6 +3487,13 @@ class Interface {
   }
   titulo() {
     this.bolsaFixa=false;
+    if (VE.nuvem.dentro || VE.nuvem.porta() === 'conta') {
+      const foco = this.escrevendo() && document.activeElement, r = this.blocoContas('titulo');
+      this.abrir('titulo', h('div', { id: 'titulo', cls: 'unica' }, h('img', { cls: 'vila', src: this.app.recurso('vila'), alt: '' }), h('div', { cls: 'conteudo' },
+        h('div', { cls: 'topo' }, h('h1', {}, 'VIDA ', h('span', {}, 'EXTRA')), h('div', { cls: 'bots' }, VE.nuvem.dentro && but('Minha conta', () => this.contaDentro(), '', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), '', { id: 'instalar' }))),
+        h('div', { cls: 'cartaz' }, r.nos), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'), ' · ', h('a', { href: 'mailto:' + VE.SUPORTE, cls: 'elo' }, 'Ajuda por email')))));
+      r.des.forEach(b => b.pinta()); if (foco && foco.isConnected) foco.focus(); return;
+    }
     const s = this.app.save, j = s.jogador, n = VE.nuvem, porta = n.porta(), tr = n.sess && n.sess.treino, mt = tr ? Math.max(0, Math.floor((this.app.relogio() - tr.inicio) / 6e4)) : 0; const el = h('div', { id: 'titulo' }, h('img', { cls: 'vila', src: this.app.recurso('vila'), alt: '' }), h('div', { cls: 'conteudo' }, h('h1', {}, 'VIDA', h('br'), h('span', {}, 'EXTRA')), h('div', { cls: 'sub' }, 'O JOGO'), h('p', {}, 'Tem barulho de corrente no esgoto de Vau do Sino. Desça, cace e volte. Cair custa caro.'),
       tr ? h('p', { id: 'sit', cls: 'ok' }, h('strong', {}, `${j ? j.nome : 'O seu caçador'} está treinando `), mt * 60 >= (tr.limite ?? VE.TREINO.antigo) ? `e já completou ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.` : `há ${mt >= 60 ? Math.floor(mt / 60) + ' h e ' : ''}${mt % 60} min. Conta até ${VE.horas(tr.limite ?? VE.TREINO.antigo)}.`) : n.sess ? h('p', { id: 'sit', cls: n.estado }, h('strong', {}, (n.gm?'GM SkuzZ':n.sess.nome || n.sess.usuario) + ': '), this.sitNuvem()) : porta && h('p', { id: 'sit' }, porta === 'espera' ? 'Procurando o servidor…' : j ? `${j.nome}, nível ${j.nivel}, está neste aparelho. Crie a sua conta e ${j.nome} vai junto, com tudo o que tem.` : `Para jogar, crie uma conta grátis: ${n.email ? 'usuário, senha e email' : 'só usuário e senha'}.`), h('div', { cls: 'bots' }, porta === 'espera' ? but('Conectando…', () => { }, 'forte', { disabled: true, id: 'conectando' }) : porta ? [!n.sess && but('Criar conta', () => this.conta('criar'), 'elo', { id: 'b-criar' }), but(n.sess ? 'Entrar de novo' : 'Entrar', () => this.conta('entrar'), 'forte', { id: 'b-conta', 'data-foco': 1 })] : n.buscando ? but(n.ocupado ? 'Falando com o servidor…' : 'Buscando seu progresso…', () => { }, 'forte', { disabled: true }) : tr ? but('Voltar do treino', () => n.voltarTreino(), 'forte', { id: 'voltar-treino', 'data-foco': 1 }) : n.gm ? but('GM SkuzZ',()=>this.moderar(),'forte') : j ? but(`Continuar: ${j.nome}, nível ${j.nivel}`, () => this.app.continuar(), 'forte', { id: 'continuar', 'data-foco': 1 }) : but('Jogar', () => this.criar(), 'forte', { id: 'jogar', 'data-foco': 1 }), n.dentro && !tr && !n.buscando && but('Personagens',()=>this.personagens()), !n.sess && j && !tr && !porta && !n.buscando && but('Novo caçador', () => this.confirma('Começar outro caçador?', `${j.nome} vai embora de Vau com tudo o que carrega. O baú do depósito fica.`, 'Começar outro', () => this.criar(), () => this.titulo())), n.ativa && !porta && but(n.dentro ? 'Minha conta' : n.sess ? 'Entrar de novo' : 'Entrar ou criar conta', () => this.conta(), n.dentro ? '' : 'verde', { id: 'b-conta' }), but('Como jogar', () => this.ajuda(() => this.titulo())), this.podeInstalar() && but('Instalar', () => this.instalar(() => this.titulo()), 'verde', { id: 'instalar' })), h('p', { cls: 'pe' }, this.elo('Termos de uso', 'termos'), ' · ', this.elo('Privacidade', 'privacidade'))));
     this.abrir('titulo', el);
@@ -3450,7 +3516,7 @@ class Interface {
   criar(extra=false) {
     const nu=VE.nuvem;
     if (!extra && nu.dentro && nu.sess.nome) {
-      if (nu.estado!=='ok' || this.app.save.jogador) return this.recado('Aguarde a sincronização.');
+      if (nu.estado!=='ok' || this.app.save.jogador) return this.nota('Aguarde a sincronização.');
       return this.app.criar({nome:nu.sess.nome,voc:nu.sess.voc,visual:nu.sess.visualInicial||VE.visualOk()});
     }
     const e = this.novo = this.novo || { nome: '', voc: 'elo', visual: VE.visualOk() }, { cv, pinta } = this.boneco(e, 'criar'); const nome = h('input', { type: 'text', maxlength: 14, placeholder: 'Seu apelido', value: e.nome, id: 'nome', autocomplete: 'off', 'aria-label': 'Apelido' }); nome.addEventListener('input', () => { e.nome = nome.value; });
@@ -3459,9 +3525,9 @@ class Interface {
     const erro = h('span', { style: 'color:#ffb0a0;font-weight:700' }); const vai = async () => { const n = e.nome.trim().replace(/\s+/g, ' '); if (n.length < 2) { erro.textContent = 'Escreva um apelido com pelo menos 2 letras.'; nome.focus(); return; } if (nu.dentro) {
       if (!/^[a-z0-9_]{3,14}$/i.test(n)) { erro.textContent='Use 3 a 14 letras sem acento, números ou _.'; return; }
       try {
-        if (extra) { nu.sess.visualInicial=e.visual; await nu.trocar({nome:n,voc:e.voc}); return; }
+        if (extra) { nu.sess.visualInicial=e.visual; const ok = await nu.trocar({nome:n,voc:e.voc}); if (ok) this.criar(); return; }
         await nu.pede('POST','/api/personagens',{nome:n,voc:e.voc,primeiro:true});
-        nu.sess.nome=n; nu.sess.voc=e.voc; nu.guardaSessao();
+        nu.sess.nome=n; nu.sess.voc=e.voc; nu.listaEm=0; nu.guardaSessao();
         nu.desliga(); nu.voltaChat();
       } catch(err) { erro.textContent=err.message; return; }
     }
@@ -3482,8 +3548,8 @@ class Interface {
     const est = h('button', { type: 'button', id: 'estado', 'aria-label': 'Status do personagem', 'aria-expanded': 'false', on: { click: () => this.ficha() } }, h('div', { cls: 'nv' }, k.nv), bv, bf, bx); k.est = est;
     k.extraC = tela(30, 30, () => { }); k.extraT = h('span'); k.pratas = h('span', { id: 'pratas' }); k.extra = h('div', { id: 'extra' }, k.extraC, k.extraT, k.pratas); k.missao = h('div', { id: 'missao' }); k.ficha = h('div', { id: 'ficha', hidden: true }); k.faixa = h('div', { id: 'faixa', role: 'status', hidden: true }); k.mapa = null;
     k.mini = h('canvas', { width: 208, height: 156 }); k.lugar = h('div', { id: 'lugar' });
-    const ib = tela(28, 28, c => { c.translate(14, 25); c.scale(1.15, 1.15); A.cx(c, -10, -15, 20, 14, 4, '#a5713f', 2); A.cx(c, -11, -18, 22, 8, 3, '#c99559', 2); A.cx(c, -2.5, -12, 5, 5, 1, '#f2b81c', 1.4); }); const mn = h('button', { type: 'button', cls: 'icone', id: 'b-menu', 'aria-label': 'Menu e pausa', on: { click: () => this.menu() } }); mn.innerHTML = SVG.menu; mn.append(h('span', { cls: 'tecla' }, 'Esc'));
-    const canto = h('div', { id: 'canto' }, h('button', { type: 'button', cls: 'icone', id: 'b-bolsa', 'aria-label': 'Bolsa', on: { click: () => this.alternaBolsa() } }, ib, h('span', { cls: 'tecla' }, 'B')), mn, h('div', { id: 'mbots' }, h('button', { type: 'button', id: 'm-abrir', title: 'Mapa grande (M)', 'aria-label': 'Abrir o mapa grande', on: { click: () => this.mapaGrande() } }, '⤢'), h('button', { type: 'button', id: 'm-mais', 'aria-label': 'Aproximar o mapinha', on: { click: () => this.zMini(1) } }, '+'), h('button', { type: 'button', id: 'm-menos', 'aria-label': 'Afastar o mapinha', on: { click: () => this.zMini(-1) } }, '−')), h('div', { style: 'position:relative' }, h('button', { type: 'button', id: 'mini', 'aria-label': 'Mapinha: toque para ir até o ponto', on: { click: e => { const r = k.mini.getBoundingClientRect(), z = this.zMini(), j = this.w.jog; if (e.detail === 0) return this.mapaGrande(); this.irMapa(j.mapa, Math.floor(j.x + .5 + ((e.clientX - r.left) / r.width * 208 - 104) / z), Math.floor(j.y + .5 + ((e.clientY - r.top) / r.height * 156 - 78) / z)); } } }, k.mini), k.lugar));
+    const ib = tela(28, 28, c => { c.translate(14, 25); c.scale(1.15, 1.15); A.cx(c, -10, -15, 20, 14, 4, '#a5713f', 2); A.cx(c, -11, -18, 22, 8, 3, '#c99559', 2); A.cx(c, -2.5, -12, 5, 5, 1, '#f2b81c', 1.4); }); const ct = h('button', { type: 'button', cls: 'icone rotulo', id: 'b-contas', title: 'Trocar de personagem ou de conta', 'aria-label': 'Trocar de personagem ou de conta', on: { click: () => { if (this.aberto === 'personagens') return this.fechar(); this.acesso = null; this.personagens(); } } }); ct.innerHTML = SVG.contas; ct.append(h('span', { cls: 'rot' }, 'Trocar')); const mn = h('button', { type: 'button', cls: 'icone', id: 'b-menu', 'aria-label': 'Menu e pausa', on: { click: () => this.menu() } }); mn.innerHTML = SVG.menu; mn.append(h('span', { cls: 'tecla' }, 'Esc'));
+    const canto = h('div', { id: 'canto' }, VE.nuvem.ativa && ct, h('button', { type: 'button', cls: 'icone', id: 'b-bolsa', 'aria-label': 'Bolsa', on: { click: () => this.alternaBolsa() } }, ib, h('span', { cls: 'tecla' }, 'B')), mn, h('div', { id: 'mbots' }, h('button', { type: 'button', id: 'm-abrir', title: 'Mapa grande (M)', 'aria-label': 'Abrir o mapa grande', on: { click: () => this.mapaGrande() } }, '⤢'), h('button', { type: 'button', id: 'm-mais', 'aria-label': 'Aproximar o mapinha', on: { click: () => this.zMini(1) } }, '+'), h('button', { type: 'button', id: 'm-menos', 'aria-label': 'Afastar o mapinha', on: { click: () => this.zMini(-1) } }, '−')), h('div', { style: 'position:relative' }, h('button', { type: 'button', id: 'mini', 'aria-label': 'Mapinha: toque para ir até o ponto', on: { click: e => { const r = k.mini.getBoundingClientRect(), z = this.zMini(), j = this.w.jog; if (e.detail === 0) return this.mapaGrande(); this.irMapa(j.mapa, Math.floor(j.x + .5 + ((e.clientX - r.left) / r.width * 208 - 104) / z), Math.floor(j.y + .5 + ((e.clientY - r.top) / r.height * 156 - 78) / z)); } } }, k.mini), k.lugar));
     const ap = (id, cls, fn, ...f) => h('button', { type: 'button', id, cls, on: { pointerdown: e => { e.preventDefault(); VE.som.iniciar(); fn(); }, contextmenu: e => e.preventDefault() } }, ...f);
     k.barra = Array.from({ length: 8 }, (_, i) => { const q = { b: h('button', { type: 'button', cls: 'atalho', id: 'a' + (i + 1), 'data-slot': i }) }; let mouse = false; let tm = null, longo = false; const solta = () => { clearTimeout(tm); tm = null; };
       q.b.addEventListener('contextmenu', e => { e.preventDefault(); solta(); if (!this.app.jogando()) return; if (mouse) this.usarAtalho(i); else if (!(this.arr && this.arr.vai)) this.atalho(i); });
@@ -4021,7 +4087,7 @@ class Interface {
       const re = () => this.menu('Conta'), b = (n, t) => but(`${t}: ${o[n] === false ? 'desligado' : 'ligado'}`, () => { o[n] = o[n] === false; VE.som.opcoes({ [n]: o[n] }); this.app.salvar(); re(); });
       corpo=[h('p',{},`O jogo não para. ${VE.nuvem.sess ? this.sitNuvem() : 'O jogo salva sozinho neste aparelho.'} Versão ${this.app.versao}`),acoes(
         this.podeInstalar() && but('Instalar no aparelho', () => this.instalar(() => this.menu()), 'verde', { id: 'm-instalar' }),
-        VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.app.sair(), '', { id: 'sair' }))];
+        VE.nuvem.ativa && but('Trocar personagem ou conta', () => { this.acesso = null; this.personagens(); }, 'forte', { id: 'm-trocar' }), VE.nuvem.ativa && but(VE.nuvem.dentro ? 'Minha conta' : 'Entrar ou criar conta', () => this.conta(), '', { id: 'm-conta' }), b('som', 'Som'), b('musica', 'Música'), document.documentElement.requestFullscreen && but('Tela cheia', () => this.app.telaCheia(true)), but(this.w?.gm?'Sair':'Salvar e sair', () => this.app.sair(), '', { id: 'sair' }))];
     } else if(aba==='Auto Hunt' && w.gm) corpo='Caça automática indisponível para GM.';
     else {
       if(aba==='Ajuda') this.ajuda(); else this.painelAuto();
@@ -4149,7 +4215,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '31 (30/12)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '34 (02/01)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
@@ -4173,7 +4239,7 @@ const app = VE.app = {
     if (nu.dentro && nu.chave === nu.sess.conta && !nu.sess.nome) d = { ...d, nome: nu.sess.usuario };
     nu.voltaChat(); this.novoMundo().novoJogador(d); this.entrar(); this.salvar(); this.ui.letreiro('Vau do Sino', 'O Nico está perto do quadro de caçadas'); },
   outraAba() { this.mundo = null; this.ui.hud.hidden = true; VE.som.lugar(''); this.save = VE.save.carregar(); this.ui.titulo(); this.ui.nota('O jogo está aberto em outra aba. Continue por lá.'); },
-  continuar() { if (VE.nuvem.inativo) return this.ui.personagens(); if (VE.nuvem.sess && VE.nuvem.sess.treino) return this.ui.titulo(); this.save = VE.save.carregar(); if (!this.save.jogador) return this.ui.titulo(); VE.nuvem.voltaChat(); const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { const volta = this.save.voltou; this.save.novidades = this.save.voltou = false; this.salvar(); this.ui.novidades(volta); } this.vigiar(); },
+  continuar() { if (VE.nuvem.inativo) return this.ui.jogarCom({ id: VE.nuvem.chave }); if (VE.nuvem.sess && VE.nuvem.sess.treino) return this.ui.titulo(); this.save = VE.save.carregar(); if (!this.save.jogador) return this.ui.titulo(); VE.nuvem.voltaChat(); const w = this.novoMundo(); w.entrar(this.save.jogador); this.entrar(); this.ui.letreiro(w.L.mapa.nome, w.jog.nome); if (this.save.novidades) { const volta = this.save.voltou; this.save.novidades = this.save.voltou = false; this.salvar(); this.ui.novidades(volta); } this.vigiar(); },
   vigiar() { if (!this.mundo || !this.mundo.jog || VE.nuvem.esperandoHora) return; this.mundo.vigiarChao(); this.eventos(); },
   entrar() { this.guia = this.sel = null; this.ui.limpar(); this.ui.montarHud(); this.tela.corta = true; this.tela.fx.length = 0; this.tela.falas.clear(); this.acumulo = 0; VE.som.lugar(this.mundo.L.mapa.tema); this.telaCheia(); },
   // sai do mundo e volta ao título sem mexer na nuvem (treino, ou a conta foi treinar em outro aparelho)
