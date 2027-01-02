@@ -3663,7 +3663,7 @@ class Interface {
   nomeAtalho(a) { return a ? I[a.item].nome : 'Vazio'; }
   barra() {
     const w = this.w, j = w.jog, k = this.k; k.barra.forEach((q, i) => { const a = j.atalhos[i];
-      this.poe('at' + i, JSON.stringify(a), () => { q.u = h('u'); q.em = h('em'); q.n = h('b'); q.b.replaceChildren(...(a ? [this.desenhoAtalho(a)] : [h('span', { cls: 'mais' }, '+')]), q.u, q.em, q.n, h('span', { cls: 'num8' }, i + 1)); q.b.setAttribute('aria-label', `Atalho ${i + 1}: ${this.nomeAtalho(a)}`); q.b.title = `${i + 1}: ${this.nomeAtalho(a)} (para trocar, abra a bolsa e arraste)`; q.b.className = 'atalho' + (a ? '' : ' vazio') + (this.aberto === 'bolsa' ? ' pega' : ''); for (const z of ['ac', 'an', 'as', 'ar']) delete this.cache[z + i]; });
+      this.poe('at' + i, JSON.stringify(a), () => { q.u = h('u'); q.em = h('em'); q.n = h('b'); q.b.replaceChildren(...(a ? [this.desenhoAtalho(a)] : [h('span', { cls: 'mais' }, '+')]), q.u, q.em, q.n, h('span', { cls: 'num8' }, i + 1)); q.b.setAttribute('aria-label', `Atalho ${i + 1}: ${this.nomeAtalho(a)}`); q.b.title = `${i + 1}: ${this.nomeAtalho(a)} (para trocar, abra a bolsa e arraste)`; q.b.className = 'atalho' + (a ? '' : ' vazio') + (this.aberto === 'bolsa' ? ' pega' : ''); for (const z of ['ac', 'an', 'as', 'ar', 'sm']) delete this.cache[z + i]; });
       if (!a) return; const d = I[a.item], n = w.conta_(a.item), falta = d.tipo === 'consumo' ? Math.max(0, j.beber - w.t) : 0, off = !n || d.nivel > j.nivel, sel = d.tipo === 'municao' && w.flecha() === a.item;
       this.poe('an' + i, n, () => { q.n.textContent = n; }); this.poe('ac' + i, Math.ceil(falta * 12), () => { q.u.style.transform = `scaleY(${Math.min(1, falta / VE.ESPERA_ITEM)})`; }); this.poe('as' + i, off + '|' + sel, () => { q.b.classList.toggle('fechada', off); q.b.classList.toggle('sel', sel); }); });
     const bol = this.aberto === 'bolsa'; this.poe('bol', bol, () => k.barra.forEach(q => q.b.classList.toggle('pega', bol)));
@@ -4262,7 +4262,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '35 (02/01)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '36 (02/01)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
