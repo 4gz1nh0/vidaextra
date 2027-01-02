@@ -1155,7 +1155,7 @@ class Mundo {
   entrar(dados) {
     const j = this.jog = Object.assign(dados, { tipo: 'j', id: 'eu', tam: 1, fx: dados.x, fy: dados.y, mt: -9, md: 1, dir: dados.dir || 'b' });
     if (!this.modosAtaque().includes(j.modoAtaque)) j.modoAtaque = 'Seguir';
-    Object.assign(j, { alvo: null, caminho: null, rumo: null, querDir: null, guarda: null, segurou: null, noPortal: null, empurrou: 0, meta: null, bate: 0, espera: [0, 0, 0], grupo: {}, beber: 0, bloqs: 0, bloqT: 0, cascoAte: 0, ultimoGolpe: -99, fase: 'vivo', persegue: true });
+    Object.assign(j, { alvo: null, fuga: null, fugaEm: 0, caminho: null, rumo: null, querDir: null, guarda: null, segurou: null, noPortal: null, empurrou: 0, meta: null, bate: 0, espera: [0, 0, 0], grupo: {}, beber: 0, bloqs: 0, bloqT: 0, cascoAte: 0, ultimoGolpe: -99, fase: 'vivo', persegue: true });
     { const e = dados.tempos || {}; j.beber = e.beber || 0; j.cascoAte = e.casco || 0; j.espera = [0, 1, 2].map(i => (e.espera && e.espera[i]) || 0); j.grupo = { ...e.grupo }; this.pontosSalvos = dados.pontos || null; delete j.tempos; delete j.pontos; }
     const pos = !!j.renascer; delete j.renascer; if (pos) { j.mapa = 'vau'; [j.x, j.y] = VE.MAPAS.vau.renascer; j.fx = j.x; j.fy = j.y; }
     j.fraco = j.fraco || 0; j.visto = j.visto || {}; for (const k in j.visto) if (typeof j.visto[k] === 'string') j.visto[k] = VE.deB64(j.visto[k], VE.mapa(k)); j.vistoN = 0;
@@ -1607,6 +1607,7 @@ class Mundo {
   caiu(L, m, q) {
     const j = this.jog; this.ev('morte', { kind: m.kind, x: m.x + (m.tam - 1) / 2, y: m.y + (m.tam - 1) / 2, tam: m.tam }); if (q && q.grupo) { if (q.pratas || q.itens.length) this.recebe(q.pratas, q.itens); this.ev('partilha', { l: q.grupo }); } else if (q && (q.pratas || q.itens.length)) this.soltar(L, { x: m.x, y: m.y + m.tam - 1, pratas: q.pratas, itens: q.itens, raro: q.itens.some(i => VE.ITENS[i.id].raro) });
     if (j.alvo === m.id) { j.alvo = null; const p = L.ents.filter(e => e.tipo === 'm' && e.bravo && this.t - e.bravo < 6 && this.dist(e, j.x, j.y) <= 3).sort((a, b) => this.dist(a, j.x, j.y) - this.dist(b, j.x, j.y))[0]; if (p) { j.alvo = p.id; } }
+    if (q && this.auto) (this.auto.mortes ||= []).push({ mapa: L.id, x: m.x, y: m.y + m.tam - 1, t: this.t });
     if (m.d.chefe) L.pocas = []; if (q) this.premio(m.kind, q.xp);
   }
   // experiência, contagem e missão por um bicho que ajudei a derrubar, mesmo que eu já não esteja no mapa
@@ -1616,6 +1617,7 @@ class Mundo {
   }
   // armadura desconta sempre; o escudo só segura mordida comum, e só 2 golpes a cada 2 s
   ferirJogador(n, m, golpe, mordida) {
+    if (this.auto && m) (this.auto.bateu ||= {})[m.id] = this.t;
     if (this.gm) return;
     const j = this.jog; if (j.fase !== 'vivo' || this.t < (j.trava || 0)) return; n = n * (.7 + this.rnd() * .6) - this.defesa() * (.3 + this.rnd() * .3); let bl = false;
     if (mordida) { if (this.t - j.bloqT >= 2) { j.bloqT = this.t; j.bloqs = 0; } if (j.bloqs < VE.BLOQUEIOS) { j.bloqs++; n -= this.bloqueio() * this.rnd(); this.treinar('defesa', 1); bl = j.equip.escudo && n <= 0; } }
@@ -1730,14 +1732,22 @@ class Mundo {
     if (!m) j.alvo = null;
     if (this.t < a.proxima) return;
     a.proxima = this.t + .25;
-    if (!m) m = L.ents.filter(valido).sort((b,c) => distancia(b) - distancia(c))[0];
+    // prioridade: quem está me batendo, depois quem me persegue, depois o mais perto
+    const cacam = this.cacadores(L, j), batem = cacam.filter(e => this.t - (a.bateu?.[e.id] ?? -9) < 2.5);
+    for (const e of batem) if (a.ignora?.[e.id] > this.t && distancia(e) <= this.tiro().alcance) delete a.ignora[e.id];
+    const ordem = (b, c) => batem.includes(c) - batem.includes(b) || cacam.includes(c) - cacam.includes(b) || distancia(b) - distancia(c) || b.vida - c.vida;
+    // alvo que não me bate e não está rendendo (ou estou apertado): troca por quem está batendo
+    if (m && !batem.includes(m)) { const rende = a.preso?.id !== m.id || m.vida < a.preso.vida || this.t - a.preso.t < 3, aperto = this.t - (a.aperto ?? -9) < 1 || cacam.filter(e => distancia(e) <= 1).length > 1; if (!rende || aperto) m = batem.filter(valido).sort(ordem)[0] || m; }
+    if (!m) { m = L.ents.filter(valido).sort(ordem)[0]; if (m && !cacam.includes(m) && this.recolherAuto(a, j, L)) return; } // ninguém atacando: recolhe antes de puxar outro
     if (a.rota) { const p = a.rota[a.i]; if (j.mapa === p.mapa && cheb(j.x, j.y, p.x, p.y) <= 1) { this.avancarRota(a); a.pulos = 0; } }
+    if (!m && this.recolherAuto(a, j, L)) return;
     if (!m) return a.rota ? this.seguirRota(a, j, L) : this.rondarAuto(a, j, L);
+    const d = distancia(m); if (L.chao.length) { const s = this.sacolasAuto(a, j, L)[0]; if (s && cheb(s.x, s.y, j.x, j.y) <= 1 && !(s.pedida > this.t)) this.catar(L, j); } // em luta, só pega a que já está ao lado
     // bicho que não leva dano há 8 s (atrás de algo ou fugindo) é deixado de lado por um tempo
     if (a.preso?.id !== m.id || m.vida < a.preso.vida) a.preso = { id: m.id, vida: m.vida, t: this.t };
+    else if (this.t - a.preso.t > 8 && batem.includes(m) && d <= this.tiro().alcance) a.preso.t = this.t; // está batendo e ao alcance: não ignora
     else if (this.t - a.preso.t > 8) { (a.ignora ||= {})[m.id] = this.t + 20; a.preso = null; j.alvo = null; return; }
-    this.c_alvo(m, j, L);
-    const d = distancia(m);
+    this.c_alvo(m, j, L); a.saco = null;
     for (const i of a.habs) {
       const h = this.voc().hab[i];
       if (!h || h.nivel > j.nivel || h.custo > j.folego || h.flechas > this.flechas()
@@ -1802,6 +1812,50 @@ class Mundo {
     if (a.pulos > a.rota.length) return this.pararAuto('Não consegui seguir a rota.');
     this.avancarRota(a);
   }
+  // quem está atrás de mim ou acabou de me bater
+  cacadores(L, j, r = 7) { const b = this.auto?.bateu; return L.ents.filter(e => e.tipo === 'm' && e.vida > 0 && this.dist(e, j.x, j.y) <= r && ((e.caca && e.presa === j) || this.t - (b?.[e.id] ?? -9) < 2.5)); }
+  // manter distância: olha até 9 passos em volta (diagonais também), conta todos os que perseguem e vai para onde sobra espaço,
+  // mesmo que precise passar por uma brecha entre eles. Sem lugar melhor, fica e luta
+  recuar(L, j, m, al) {
+    if (this.t < (j.fugaEm || 0)) return false;
+    const maus = [...new Set([m, ...this.cacadores(L, j)])], w = L.mapa.w, ini = j.y * w + j.x, perto = (x, y) => { let d = 9; for (const e of maus) d = Math.min(d, this.dist(e, x, y)); return d; };
+    const saidas = (x, y) => { let n = 0; for (const [dx, dy] of DIRS) if (this.livre(L, x + dx, y + dy, 1, j)) n++; return n; };
+    const nota = (x, y, custo) => { const d = perto(x, y); return Math.min(d, 4) * 1.5 + Math.min(saidas(x, y), 5) * .2 + (this.dist(m, x, y) <= al && this.ve(L, x, y, m.x, m.y) ? 1 : 0) - custo; };
+    const no = new Map([[ini, { k: ini, de: null, custo: 0, n: 0 }]]), fila = [no.get(ini)], parado = nota(j.x, j.y, 0); let melhor = null, mv = parado + .3;
+    for (let q = 0; q < fila.length && q < 260; q++) {
+      const a = fila[q], x = a.k % w, y = (a.k - x) / w;
+      if (a.de) { const v = nota(x, y, a.custo) + (j.fuga === a.k ? .4 : 0); if (v > mv) { mv = v; melhor = a; } }
+      if (a.n >= 9) continue;
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy, k = ny * w + nx; if (no.has(k) || !this.livre(L, nx, ny, 1, j) || this.portalEm(L, nx, ny) || (dx && dy && (this.solido(L, nx, y) || this.solido(L, x, ny)))) continue;
+        const b = { k, de: a, n: a.n + 1, custo: a.custo + (dx && dy ? .3 : .2) + (perto(nx, ny) <= 1 ? .45 : 0) + (L.pocas.some(p => p.x === nx && p.y === ny) ? .8 : 0) }; no.set(k, b); fila.push(b);
+      }
+    }
+    if (!melhor) { j.fuga = null; j.fugaEm = this.t + .2; if (this.auto) this.auto.aperto = this.t; return false; }
+    j.fuga = melhor.k; while (melhor.de.de) melhor = melhor.de; const x = melhor.k % w, y = (melhor.k - x) / w;
+    if (!this.mover(L, j, x - j.x, y - j.y, this.velocidade())) return false; this.passoSom(j); return true;
+  }
+  // sacolas do que eu matei, neste mapa, que ainda têm algo que cabe
+  sacolasAuto(a, j, L) {
+    a.mortes = (a.mortes || []).filter(q => this.t - q.t < 8); a.minhas ||= new Set();
+    for (const s of L.chao) if (!s.largado && !s.movida && !a.minhas.has(s.id) && a.mortes.some(q => q.mapa === L.id && cheb(q.x, q.y, s.x, s.y) <= 2 && (s.nasceu ?? -9) >= q.t - 1)) a.minhas.add(s.id);
+    return L.chao.filter(s => a.minhas.has(s.id) && !s.largado && !s.movida && !(a.pula?.[s.id] > this.t) && (s.pratas || this.levaria(s.itens).length)).sort((b, c) => cheb(b.x, b.y, j.x, j.y) - cheb(c.x, c.y, j.x, j.y));
+  }
+  // true: estou cuidando de uma sacola
+  recolherAuto(a, j, L) {
+    for (const s of this.sacolasAuto(a, j, L)) {
+      const adia = n => { (a.pula ||= {})[s.id] = this.t + n; a.saco = null; };
+      if (cheb(s.x, s.y, j.x, j.y) <= 1) { // ao lado: recolhe; se em 4 s ela não saiu do chão, desiste por um tempo
+        if (a.saco?.id !== s.id || !a.saco.lado) a.saco = { id: s.id, t: this.t, lado: 1 }; else if (this.t - a.saco.t > 4) { adia(60); continue; }
+        if (!(s.pedida > this.t)) this.catar(L, j); return true;
+      }
+      if (j.modoAtaque === 'Ficar parado') continue;
+      if (this.andando(j) || (j.caminho?.length && a.saco?.id === s.id)) return true;
+      const cam = this.dentroAuto(s.x, s.y) && this.caminho(L, j, (x, y) => cheb(x, y, s.x, s.y) <= 1); if (!cam) { adia(10); continue; }
+      if (a.saco?.id === s.id && ++a.saco.n > 12) { adia(30); continue; } if (a.saco?.id !== s.id) a.saco = { id: s.id, n: 0 }; j.caminho = cam; return true;
+    }
+    a.saco = null; return false;
+  }
   passoJogador(L, j, dt) {
     // vida e mana voltam devagar, dentro ou fora de luta; comida acelera; na cidade, o dobro
     const max = this.vidaMax(), rg = this.voc().regen, k = (j.fome > 0 ? 1 : 1 / VE.FOME.lento) * (L.mapa.seguro ? 2 : 1) * (j.fraco > 0 ? VE.MORTE.fracoRegen : 1) * dt; j.vida = Math.min(max, j.vida + k / rg.vida); j.folego = Math.min(this.folegoMax(), j.folego + k / rg.mana);
@@ -1818,14 +1872,8 @@ class Mundo {
       else { j.caminho = null; if (j.meta) { const a = j.meta; j.meta = null; if (this.alcanca(a, j)) { this.usar(a, j, L); if (this.L !== L) return; } }
         else if (m && j.persegue && j.modoAtaque !== 'Ficar parado') {
           const al = this.tiro().alcance, atual = this.dist(m, j.x, j.y);
-          if (j.modoAtaque === 'Manter distância' && atual < Math.min(3, al)) {
-            for (const [dx, dy] of DIRS) {
-              const x = j.x + dx, y = j.y + dy, dist = this.dist(m, x, y);
-              if (dist > atual && dist <= al && !this.portalEm(L, x, y) && this.ve(L, x, y, m.x, m.y) && this.mover(L, j, dx, dy, this.velocidade())) {
-                this.passoSom(j);
-                break;
-              }
-            }
+          if (j.modoAtaque === 'Manter distância' && Math.min(atual, ...this.cacadores(L, j).map(e => this.dist(e, j.x, j.y))) < Math.min(3, al)) {
+            this.recuar(L, j, m, al);
           } else if (this.dist(m, j.x, j.y) > al || !this.ve(L, j.x, j.y, m.x, m.y)) { if (this.t >= (j.repensa || 0)) { j.repensa = this.t + .1; const cam = this.caminho(L, j, (x, y) => this.dist(m, x, y) <= al && this.ve(L, x, y, m.x, m.y), 900); if (cam) { const [x, y] = cam[0]; if (this.mover(L, j, x - j.x, y - j.y, this.velocidade())) this.passoSom(j); } } } } }
     }
     if (m && this.t >= j.bate) {
@@ -4376,7 +4424,7 @@ const ABA = Math.random().toString(36).slice(2), CH_ABA = 'vidaextra_aba', minha
 const URGENTE = new Set(['ferido', 'pegou', 'moeda', 'bebeu', 'nivel', 'hab', 'largou', 'jogou', 'morte', 'missao', 'tiro']); // grava em até 0,25 s
 const app = VE.app = {
   // rede e difRelogio ficam prontos para a versão online: sem servidor, rede é null (chat escondido) e vale o relógio do aparelho
-  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '43 (02/01)',
+  rede: null, difRelogio: 0, relogio: () => Date.now() + app.difRelogio, versao: '44 (02/01)',
   mundo: null, acumulo: 0, parada: 0, quadros: [],
   recurso(n) { return (globalThis.VE_RECURSOS && VE_RECURSOS[n]) || 'img/' + n + '.webp'; },
   jogando() { return !!(this.mundo && this.mundo.jog && this.mundo.jog.fase === 'vivo' && !this.ui.trava); },
